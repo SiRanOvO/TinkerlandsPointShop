@@ -2,7 +2,7 @@
 from pathlib import Path
 from package_point_shop import write_package
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 PRICE_SCALE = 10
 ROOT = Path(__file__).resolve().parent
 

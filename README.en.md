@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [Download the latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest)
 
-Point Shop gives you a predictable alternative to farming selected random drops. Pick up Point Coins from defeated enemies and spend the island's points on weapons, accessories, blueprints, permanent upgrades, and selected boss loot. The first release, v1.0.0, is for **single-player on Steam Tinkerlands 0.4.1.0**.
+Point Shop gives you a predictable alternative to farming selected random drops. Pick up Point Coins from defeated enemies and spend the island's points on weapons, accessories, blueprints, permanent upgrades, and selected boss loot. It supports **single-player on Steam Tinkerlands 0.4.1.0**.
 
 ## Install
 
@@ -10,7 +10,7 @@ Point Shop gives you a predictable alternative to farming selected random drops.
 2. Exit the game. Use Steam's **Browse local files** to find the Tinkerlands installation folder. Put the ZIP in its `mods` folder **without extracting it**. Create the folder if needed.
 3. Start the game and enter a single-player world. Left-click a balance in the on-screen HUD to open that shop. No other mod is required.
 
-**Restart the game after changing languages.** In 0.4.1.0, changing language during play can temporarily make the game stop recognizing custom mod items. Restart before generating, buying, or picking up Point Coins.
+**Changing languages:** Point Coins still drop, can be bought, and can be picked up after an in-game language change without restarting. This applies only to Point Shop items.
 
 ## Play
 

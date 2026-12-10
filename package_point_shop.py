@@ -8,7 +8,7 @@ LANGUAGES = (
     "korean", "chinese_traditional", "chinese_simplified", "russian",
 )
 RUNTIME_PARTS = (
-    "wallet.gml", "coins.gml", "settings.gml", "coin_art.gml", "progression.gml",
+    "wallet.gml", "coin_lookup_compat.gml", "coins.gml", "settings.gml", "coin_art.gml", "progression.gml",
     "exchange.gml", "catalog.gml", "pinyin_data.gml", "pinyin.gml", "shop_ui.gml",
     "shop_draw.gml", "inventory_panel.gml",
 )

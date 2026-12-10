@@ -87,25 +87,36 @@ function PointShop_BuildCoinIcon(_sprite, _delta) {
     return _icon;
 }
 
+function PointShop_SyncCoinName(_coins) {
+    var _locale = variable_global_get("__LANG_ENUM");
+    if (_coins.coinNameLocale == _locale) return;
+    var _id = ds_map_find_value(variable_global_get("__DICTIONARY_DB_ITEM__"), "PointShop@point_coin");
+    if (is_undefined(_id)) return;
+    var _rows = variable_global_get("__DB_ITEM"), _field = variable_global_get("__STR_E_ITEM_DATA").name;
+    var _row = _rows[_id];
+    _row[_field] = PointShop_Text("Points", "积分");
+    _rows[_id] = _row;
+    variable_global_set("__DB_ITEM", _rows);
+    _coins.coinNameLocale = _locale;
+}
+
 OnModLoad(function() { variable_global_set("__PointShopCoinArt", undefined); });
 OnModDrawGUIEnd(function() {
+    PointShop_SyncCoinName(variable_global_get("__PointShopCoins"));
     if (!is_undefined(variable_global_get("__PointShopCoinArt"))) return;
     var _rows = variable_global_get("__DB_ITEM"), _fields = variable_global_get("__STR_E_ITEM_DATA");
     var _sprite = PointShop_BuildCoinArt();
     if (is_undefined(_sprite)) return;
     var _icon = PointShop_BuildCoinIcon(_sprite, -1), _noticeIcon = PointShop_BuildCoinIcon(_sprite, 1);
-    var _coins = variable_global_get("__PointShopCoins");
     for (var _i = 0; _i < array_length(_rows); _i++) {
         var _row = _rows[_i];
         if (!is_array(_row)) continue;
         if (_row[1] == "PointShop@point_coin") {
             _row[_fields.icon] = _icon;
             _row[_fields.ingame_sprite] = _icon;
-            _row[_fields.name] = PointShop_Text("Points", "积分");
         } else if (_row[1] == "PointShop@island_notice_placeholder") {
             _row[_fields.icon] = _noticeIcon;
             _row[_fields.ingame_sprite] = _sprite;
-            _coins.noticeRow = _i;
         } else continue;
         _rows[_i] = _row;
     }

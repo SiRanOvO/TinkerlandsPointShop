@@ -12,14 +12,14 @@ OnModLoad(function() {
         priceScale: _priceScale, settingsAttempted: false,
         pickupText: method(undefined, asset_get_index("fx_item_get")),
         pickupObject: asset_get_index("objFXItemNotification"), notice: noone, noticeArea: "",
-        noticeRow: undefined, islandLabels: PointShop_CatalogIslandLabels(),
+        coinNameLocale: undefined, islandLabels: PointShop_CatalogIslandLabels(),
         walletRoutes: PointShop_WalletRoutes(), routedAccount: undefined,
         catalogWorld: undefined, catalogIsland: ""});
 });
 
 function PointShop_ShowIslandPickup(_s, _player, _area, _amount) {
-    if (is_undefined(_s.noticeRow)) {
-        // A surface may not yet be available on the first rendered frame.
+    var _noticeRow = ds_map_find_value(variable_global_get("__DICTIONARY_DB_ITEM__"), "PointShop@island_notice_placeholder");
+    if (is_undefined(_noticeRow)) {
         _s.pickupText(_player.x, _player.y, "PointShop@point_coin", _amount);
         return;
     }
@@ -28,9 +28,9 @@ function PointShop_ShowIslandPickup(_s, _player, _area, _amount) {
     var _label = _island >= 0 && _island < array_length(_labels) ? _labels[_island] : undefined;
     var _name = is_undefined(_label) ? PointShop_Text("Points", "积分") : PointShop_Text(_label[0], _label[1]);
     var _rows = variable_global_get("__DB_ITEM"), _field = variable_global_get("__STR_E_ITEM_DATA").name;
-    var _row = _rows[_s.noticeRow];
+    var _row = _rows[_noticeRow];
     _row[_field] = _name;
-    _rows[_s.noticeRow] = _row;
+    _rows[_noticeRow] = _row;
     variable_global_set("__DB_ITEM", _rows);
     _s.pickupText(_player.x, _player.y, "PointShop@island_notice_placeholder", _amount);
     for (var _i = 0; _i < instance_number(_s.pickupObject); _i++) {
