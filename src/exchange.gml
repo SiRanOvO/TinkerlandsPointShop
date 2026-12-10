@@ -1,0 +1,61 @@
+function PointShop_IsBlueprint(_item) {
+    return is_numeric(_item) && variable_global_get("__DB_ITEM")[_item][1] == "recipe_blueprint";
+}
+
+function PointShop_RecipeRow(_id) {
+    var _recipes = variable_global_get("__DB_RECIPE");
+    if (!is_numeric(_id) || _id <= 0 || _id >= array_length(_recipes) || floor(_id) != _id) return undefined;
+    var _row = _recipes[_id];
+    if (!is_array(_row) || _row[0] != _id || _row[6] != false || !is_array(_row[4])) return undefined;
+    return _row;
+}
+
+function PointShop_DeliverBlueprint(_bag, _p, _baseItem, _recipe) {
+    var _width = method(undefined, asset_get_index("container_get_grid_width"));
+    var _height = method(undefined, asset_get_index("container_get_grid_height"));
+    var _insert = method(undefined, asset_get_index("container_item_add_position"));
+    var _w = _width(_bag), _h = _height(_bag);
+    for (var _j = 0; _j < _h; _j++) for (var _i = 0; _i < _w; _i++) {
+        if (!is_undefined(Container.GetItem(_bag, _i, _j))) continue;
+        _insert(_i, _j, _baseItem, _bag, 1, 0, {recipeID: _recipe}, false);
+        var _entry = Container.GetItem(_bag, _i, _j);
+        if (!is_undefined(_entry) && Item.GetData(_entry, "recipeID") == _recipe) return {status: "ok", bag: 1, ground: 0};
+        return {status: "delivery_failed", bag: 0, ground: 0};
+    }
+    var _drop = Item.CreateRecipe(_p.x, _p.y, _recipe);
+    if (!instance_exists(_drop) || _drop.itemID != _baseItem || _drop.itemData.recipeID != _recipe)
+        return {status: "delivery_failed", bag: 0, ground: 0};
+    return {status: "ok", bag: 0, ground: 1};
+}
+
+// Internal fulfillment for resolved stock offers; the catalog determines the
+// area, item, amount and price. It must not be fed editable UI values directly.
+function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _recipe = undefined) {
+    if (_quantity <= 0 || _quantity != floor(_quantity) || _cost <= 0 || _cost != floor(_cost)
+        || (_item == "PointShop@point_coin" && _cost <= _quantity)) return {status: "invalid_offer", bag: 0, ground: 0};
+    var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
+    if (!instance_exists(_p) || _p.isDead || _s.online() || !MINIMAP.initialized
+        || _p.netRegion != WORLD.currentRegion) return {status: "unavailable", bag: 0, ground: 0};
+    if (!PointShop_GateMet(_gate, _area)) return {status: "locked", bag: 0, ground: 0};
+    var _account = PointShop_Account(false);
+    var _balance = PointShop_Balance(_area);
+    if (_balance < _cost) return {status: "insufficient_points", bag: 0, ground: 0};
+
+    var _bag = variable_global_get("__INVENTORY");
+    if (PointShop_IsBlueprint(_item)) {
+        if (_quantity != 1 || is_undefined(PointShop_RecipeRow(_recipe))) return {status: "invalid_offer", bag: 0, ground: 0};
+        var _delivered = PointShop_DeliverBlueprint(_bag, _p, _item, _recipe);
+        if (_delivered.status == "ok") variable_struct_set(_account.balances, _area, _balance - _cost);
+        return _delivered;
+    }
+    if (!is_undefined(_recipe)) return {status: "invalid_offer", bag: 0, ground: 0};
+    var _count = method(undefined, asset_get_index("container_count_item"));
+    var _add = method(undefined, asset_get_index("container_item_add"));
+    var _before = _count(_bag, _item);
+    _add(_item, _bag, _quantity);
+    var _inserted = _count(_bag, _item) - _before;
+    var _remaining = _quantity - _inserted;
+    if (_remaining > 0) Item.Create(_p.x, _p.y, _item, _remaining);
+    variable_struct_set(_account.balances, _area, _balance - _cost);
+    return {status: "ok", bag: _inserted, ground: _remaining};
+}

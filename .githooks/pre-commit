@@ -1,0 +1,29 @@
+#!/bin/sh
+# Check staged bytes, not the working copy.
+exec python -B - <<'PY'
+from pathlib import PurePosixPath
+import subprocess
+import sys
+
+LIMIT = 20_000
+GENERATED = {"src/pinyin_data.gml"}
+OUTPUT_DIRS = {"build", "dist", "node_modules", "__pycache__", "verification"}
+BINARY_SUFFIXES = {".zip", ".gz", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".wav",
+                   ".mp3", ".pyc", ".ico", ".xlsx", ".pdf", ".ttf", ".otf"}
+LOCKFILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Pipfile.lock"}
+
+paths = subprocess.check_output(["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"])
+failed = False
+for raw in filter(None, paths.split(b"\0")):
+    name = raw.decode("utf-8", errors="surrogateescape")
+    path = PurePosixPath(name)
+    if (name in GENERATED or path.parts[0] in OUTPUT_DIRS or path.name in LOCKFILES
+            or path.suffix.lower() in BINARY_SUFFIXES | {".lock"}):
+        continue
+    size = int(subprocess.check_output(["git", "cat-file", "-s", ":" + name]))
+    if size > LIMIT:
+        print(f"{name}: {size:,} bytes (limit {LIMIT:,}). Split it by responsibility before committing.",
+              file=sys.stderr)
+        failed = True
+sys.exit(int(failed))
+PY

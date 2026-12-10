@@ -1,0 +1,27 @@
+# Point Shop for Tinkerlands
+
+[简体中文](README.md) · **English** · [Download the latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest)
+
+Point Shop gives you a predictable alternative to farming selected random drops. Pick up Point Coins from defeated enemies and spend the island's points on weapons, accessories, blueprints, permanent upgrades, and selected boss loot. The first release, v1.0.0, is for **single-player on Steam Tinkerlands 0.4.1.0**.
+
+## Install
+
+1. Download `Point_Shop_*.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest). Use the mod ZIP, not GitHub's automatically generated **Source code** archive.
+2. Exit the game. Use Steam's **Browse local files** to find the Tinkerlands installation folder. Put the ZIP in its `mods` folder **without extracting it**. Create the folder if needed.
+3. Start the game and enter a single-player world. Left-click a balance in the on-screen HUD to open that shop. No other mod is required.
+
+**Restart the game after changing languages.** In 0.4.1.0, changing language during play can temporarily make the game stop recognizing custom mod items. Restart before generating, buying, or picking up Point Coins.
+
+## Play
+
+- **Earn points:** Eligible enemies drop physical Point Coins. Picking them up credits the local island type. Islands of the same type share a wallet within one character and world, including their surface and underground areas. Base rewards for normal, elite, and boss enemies are 1, 3, and 5 points; vanilla double-loot effects can increase the drops.
+- **Find an offer:** Select a branch on the left. Search filters that branch only; Chinese locales accept full pinyin and initials such as `shengminghua` and `smh`. Hover for the item name. The footer shows the balance, quote, and any unmet requirement. Enter confirms search only.
+- **Redeem:** Left-click an item slot for one offer. You can purchase remotely after visiting the branch's island type, but not spend another branch's balance. Boss stock and blueprints retain their original progression requirements; souls also require an active truth effect. Items that do not fit in your inventory drop at your feet.
+- **Transfer points:** By default, 50 points buy 10 Point Coins. Drop and pick them up on the destination island for 1 point per coin there.
+- **Move the HUD:** Right-drag to reposition it and scroll over it to see more balances. The shop and the native backpack open and close independently.
+
+## Optional settings
+
+With a version of SiRan's QoL that supports numeric settings, use **Mod Settings → Point Shop** to adjust product prices, the three reward tiers, and the coin bundle price. Without QoL, copy the [example INI](point_shop.example.ini) to `%LOCALAPPDATA%\Tinkerlands\point_shop.ini`, edit it, and restart. A bundle always contains 10 coins and costs at least 11 points.
+
+The branch layout was inspired by [Terraria Point Shop](https://github.com/487666123/PointShop). Pinyin data from [pypinyin](https://github.com/mozillazg/python-pinyin) is bundled under its [MIT license](third_party/LICENSE-pypinyin.txt).
