@@ -100,9 +100,9 @@ function PointShop_MergeIslandBalance(_account, _island, _type) {
     variable_struct_remove(_account.balances, _island);
 }
 
-function PointShop_Balance(_area) {
+function PointShop_Balance(_area, _account = undefined) {
     if (is_undefined(_area)) return 0;
-    var _account = PointShop_Account(false);
+    _account = _account ?? PointShop_Account(false);
     if (is_undefined(_account)) return 0;
     return variable_struct_get(_account.balances, _area) ?? 0;
 }

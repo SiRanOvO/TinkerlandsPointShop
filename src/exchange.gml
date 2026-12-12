@@ -3,8 +3,9 @@ function PointShop_IsBlueprint(_item) {
 }
 
 function PointShop_RecipeRow(_id) {
+    if (!is_numeric(_id) || _id <= 0 || floor(_id) != _id) return undefined;
     var _recipes = variable_global_get("__DB_RECIPE");
-    if (!is_numeric(_id) || _id <= 0 || _id >= array_length(_recipes) || floor(_id) != _id) return undefined;
+    if (_id >= array_length(_recipes)) return undefined;
     var _row = _recipes[_id];
     if (!is_array(_row) || _row[0] != _id || _row[6] != false || !is_array(_row[4])) return undefined;
     return _row;
@@ -36,9 +37,9 @@ function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _
     var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
     if (!instance_exists(_p) || _p.isDead || _s.online() || !MINIMAP.initialized
         || _p.netRegion != WORLD.currentRegion) return {status: "unavailable", bag: 0, ground: 0};
-    if (!PointShop_GateMet(_gate, _area)) return {status: "locked", bag: 0, ground: 0};
     var _account = PointShop_Account(false);
-    var _balance = PointShop_Balance(_area);
+    if (!PointShop_GateMet(_gate, _area, _account)) return {status: "locked", bag: 0, ground: 0};
+    var _balance = PointShop_Balance(_area, _account);
     if (_balance < _cost) return {status: "insufficient_points", bag: 0, ground: 0};
 
     var _bag = variable_global_get("__INVENTORY");

@@ -6,8 +6,8 @@
 
 ## 安装
 
-1. 在 [最新 Release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest) 的 **Assets** 下载 `Point_Shop_*.zip`。不要下载 GitHub 自动生成的 **Source code** 压缩包。
-2. 退出游戏。在 Steam 中管理 Tinkerlands，选择「浏览本地文件」，把 ZIP 原样放入游戏安装目录的 `mods` 文件夹，**不要解压**。没有该文件夹时可新建。
+1. 在 [最新 Release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest) 的 **Assets** 下载 `Point_Shop_1.0.2.zip`。不要下载 GitHub 自动生成的 **Source code** 压缩包。
+2. 退出游戏。在 Steam 中管理 Tinkerlands，选择「浏览本地文件」，把 ZIP 原样放入游戏安装目录的 `mods` 文件夹，**不要解压**。没有该文件夹时可新建。升级时移出旧版积分商店 ZIP，只保留一个版本。已有角色、世界和积分可以继续使用。
 3. 启动游戏并进入单人世界。左键点击画面中的积分余额浮标，就能打开对应分店。不需要安装其他 Mod。
 
 **换语言：**游戏内换语言后可继续掉币、购币和拾取，无需重启游戏。此行为仅适用于积分商店的物品。

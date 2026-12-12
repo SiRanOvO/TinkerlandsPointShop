@@ -7,14 +7,18 @@ function PointShop_CoinLuma(_colour) {
 function PointShop_SampleSprite(_sprite, _surface) {
     var _frames = [], _palette = [], _seen = {};
     var _w = sprite_get_width(_sprite), _h = sprite_get_height(_sprite);
+    // Both sprites use the larger surface. Read it once per frame using its full row stride.
+    var _pitch = surface_get_width(_surface);
+    var _buf = buffer_create(4 * _pitch * surface_get_height(_surface), buffer_fixed, 1);
     for (var _f = 0; _f < sprite_get_number(_sprite); _f++) {
         surface_set_target(_surface);
         draw_clear_alpha(c_black, 0);
         draw_sprite_ext(_sprite, _f, sprite_get_xoffset(_sprite), sprite_get_yoffset(_sprite), 1, 1, 0, c_white, 1);
         surface_reset_target();
+        buffer_get_surface(_buf, _surface, 0);
         var _pixels = [];
         for (var _y = 0; _y < _h; _y++) for (var _x = 0; _x < _w; _x++) {
-            var _pixel = surface_getpixel_ext(_surface, _x, _y);
+            var _pixel = buffer_peek(_buf, 4 * (_y * _pitch + _x), buffer_u32);
             array_push(_pixels, _pixel);
             if (((_pixel >> 24) & 255) == 0) continue;
             var _rgb = _pixel & $ffffff, _key = string(_rgb);
@@ -25,6 +29,7 @@ function PointShop_SampleSprite(_sprite, _surface) {
         }
         array_push(_frames, _pixels);
     }
+    buffer_delete(_buf);
     array_sort(_palette, function(_lhs, _rhs) { return PointShop_CoinLuma(_lhs) - PointShop_CoinLuma(_rhs); });
     return {frames: _frames, palette: _palette};
 }

@@ -67,33 +67,33 @@ function PointShop_EnrollProgression() {
     return _clears;
 }
 
-function PointShop_BossCleared(_key) {
-    var _account = PointShop_Account(false);
+function PointShop_BossCleared(_key, _account = undefined) {
+    _account = _account ?? PointShop_Account(false);
     if (is_undefined(_account) || !variable_struct_exists(_account, "bossClears")) return false;
     return variable_struct_get(_account.bossClears, _key) == true;
 }
 
-function PointShop_SiteAccessMet(_gate, _area) {
+function PointShop_SiteAccessMet(_gate, _area, _account = undefined) {
     var _access = variable_struct_get(_gate, "siteAccess");
     if (is_undefined(_access)) return true;
-    var _account = PointShop_Account(false);
+    _account = _account ?? PointShop_Account(false);
     if (is_undefined(_area) || is_undefined(_account)) return false;
     var _island = variable_struct_get(_account.catalogTypes, _area);
     return !is_undefined(_island) && variable_struct_get(_island, _access) == true;
 }
 
-function PointShop_GateMet(_gate, _area = undefined) {
+function PointShop_GateMet(_gate, _area = undefined, _account = undefined) {
     if (is_undefined(_gate)) return true;
-    if (!PointShop_SiteAccessMet(_gate, _area)) return false;
+    if (variable_struct_exists(_gate, "siteAccess") && !PointShop_SiteAccessMet(_gate, _area, _account)) return false;
     var _mode = variable_struct_get(_gate, "worldMode");
     if (!is_undefined(_mode) && WORLD.gamemode != _mode) return false;
     for (var _i = 0; _i < array_length(_gate.bosses); _i++) {
-        if (!PointShop_BossCleared(_gate.bosses[_i])) return false;
+        if (!PointShop_BossCleared(_gate.bosses[_i], _account)) return false;
     }
     if (variable_struct_get(_gate, "truthEffect") == true) {
         var _p = MY_PLAYER;
         if (!instance_exists(_p)) return false;
-        var _has = method(undefined, asset_get_index("entity_buff_ongoing"));
+        var _has = variable_global_get("__PointShopCoins").hasBuff;
         // Read the native effects, not item ownership. Truthseeker also grants the accessory effect.
         if (!_has(_p, 206) && !_has(_p, 339)) return false;
     }

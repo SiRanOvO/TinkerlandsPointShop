@@ -1,42 +1,79 @@
 // Visited islands contribute their regions to one shop per native island type.
-function PointShop_RegisterCatalogIsland() {
-    var _account = PointShop_Account(true);
+function PointShop_RegisterCatalogIsland(_account = PointShop_Account(true)) {
     var _key = PointShop_IslandTypeKey(WORLD.islandID);
+    var _changed = !variable_struct_exists(_account.catalogTypes, _key);
     var _record = PointShop_IslandTypeRecord(_account, _key, WORLD.islandID);
     // Legacy balances without visit metadata are preserved until that island is loaded.
     PointShop_MergeIslandBalance(_account, WORLD.name, PointShop_AreaKey());
     for (var _r = 0; _r < array_length(WORLD.regions); _r++) {
-        if (is_struct(WORLD.regions[_r])) variable_struct_set(_record.regions, string(_r), true);
+        if (!is_struct(WORLD.regions[_r])) continue;
+        var _region = string(_r);
+        if (variable_struct_exists(_record.regions, _region)) continue;
+        variable_struct_set(_record.regions, _region, true);
+        _changed = true;
     }
+    if (_changed && array_get_index(PointShop_CatalogIslands(), WORLD.islandID) >= 0)
+        PointShop_InvalidatePanelCatalog();
     return _record;
+}
+
+function PointShop_ItemIndex(_items) {
+    var _ids = {};
+    for (var _i = 1; _i < array_length(_items); _i++) {
+        var _item = _items[_i];
+        if (is_array(_item)) variable_struct_set(_ids, _item[1], _item[0]);
+    }
+    return _ids;
 }
 
 function PointShop_CatalogRows() {
     var _account = PointShop_Account(false), _out = [];
     var _visited = _account.catalogTypes;
-    var _items = variable_global_get("__DB_ITEM"), _ids = {};
-    for (var _i = 1; _i < array_length(_items); _i++) {
-        var _item = _items[_i];
-        if (is_array(_item)) variable_struct_set(_ids, _item[1], _item[0]);
+    var _items = variable_global_get("__DB_ITEM"), _ids = undefined;
+    var _slots = PointShop_CatalogSlots(), _groups = PointShop_ListingGroups();
+    var _stock = PointShop_CatalogStock(), _coinAreas = {}, _scale = PointShop_ReadScale();
+    var _listings = array_create(array_length(_stock), undefined);
+    var _islands = PointShop_CatalogIslands(), _branches = [];
+    for (var _i = 0; _i < array_length(_islands); _i++) {
+        var _island = _islands[_i], _area = PointShop_IslandTypeKey(_island);
+        var _record = variable_struct_get(_visited, _area);
+        _branches[_island] = is_undefined(_record)
+            ? {key: "preview:" + string(_island), area: undefined}
+            : {key: _area, area: _area, regions: _record.regions};
     }
-    var _stock = PointShop_CatalogStock(), _coinAreas = {}, _listings = {};
     for (var _i = 0; _i < array_length(_stock); _i++) {
-        var _spec = _stock[_i], _id = variable_struct_get(_ids, _spec.item);
-        if (is_undefined(_id)) continue;
+        var _spec = _stock[_i], _branch = _branches[_spec.island];
+        var _area = _branch.area;
+        if (!is_undefined(_area) && !variable_struct_exists(_branch.regions, string(_spec.region))) continue;
+        // The game or another mod may move an item. Resolve by key once per rebuild on a mismatch.
+        var _id = _slots[_i], _row = _id < array_length(_items) ? _items[_id] : undefined;
+        if (!is_array(_row) || _row[0] != _id || _row[1] != _spec.item) {
+            if (is_undefined(_ids)) _ids = PointShop_ItemIndex(_items);
+            _id = variable_struct_get(_ids, _spec.item);
+            if (is_undefined(_id)) continue;
+        }
         if (!is_undefined(_spec.recipe)) {
             var _recipe = PointShop_RecipeRow(_spec.recipe);
             if (is_undefined(_recipe) || _recipe[1] != _spec.recipeKey) continue;
+            variable_struct_remove(_spec, "recipeKey");
         }
-        var _area = PointShop_IslandTypeKey(_spec.island);
-        var _record = variable_struct_get(_visited, _area);
-        if (is_undefined(_record)) {
-            _out = PointShop_AddListing(_out, _listings, PointShop_CatalogOffer(_spec, _id, undefined));
-            continue;
+        // CatalogStock creates fresh records for this rebuild. Reuse each validated record as its offer.
+        var _offer = _spec;
+        _offer.area = _area;
+        _offer.branchKey = _branch.key;
+        _offer.item = _id;
+        if (_scale != @DEFAULT_PRICE_SCALE@) _offer.price = PointShop_ScaledPrice(_offer.price, _scale);
+        // Only the first available source sets the position of a multi-source listing.
+        var _group = _groups[_i], _first = _listings[_group];
+        if (is_undefined(_first)) {
+            _listings[_group] = _offer;
+            array_push(_out, _offer);
+        } else {
+            if (!variable_struct_exists(_first, "alternates")) _first.alternates = [];
+            array_push(_first.alternates, _offer);
         }
-        if (!variable_struct_exists(_record.regions, string(_spec.region))) continue;
-        var _offer = PointShop_CatalogOffer(_spec, _id, _area);
-        _out = PointShop_AddListing(_out, _listings, _offer);
-        if (!variable_struct_exists(_coinAreas, _area)) variable_struct_set(_coinAreas, _area, _offer);
+        if (!is_undefined(_area) && !variable_struct_exists(_coinAreas, _area))
+            variable_struct_set(_coinAreas, _area, _offer);
     }
     var _areas = variable_struct_get_names(_coinAreas);
     array_sort(_areas, true);
@@ -51,25 +88,12 @@ function PointShop_CatalogRows() {
     return _out;
 }
 
-function PointShop_AddListing(_out, _listings, _offer) {
-    var _key = _offer.branchKey + "|" + string(_offer.item) + ":" + string(_offer.recipe ?? "");
-    var _first = variable_struct_get(_listings, _key);
-    if (is_undefined(_first)) {
-        variable_struct_set(_listings, _key, _offer);
-        array_push(_out, _offer);
-    } else {
-        if (!variable_struct_exists(_first, "alternates")) _first.alternates = [];
-        array_push(_first.alternates, _offer);
-    }
-    return _out;
-}
-
-function PointShop_ShopQuote(_offer) {
+function PointShop_ShopQuote(_offer, _account = undefined) {
     var _paths = variable_struct_get(_offer, "alternates");
     if (is_undefined(_paths)) return _offer;
-    var _best = _offer, _open = PointShop_GateMet(_offer.gate, _offer.area);
+    var _best = _offer, _open = PointShop_GateMet(_offer.gate, _offer.area, _account);
     for (var _i = 0; _i < array_length(_paths); _i++) {
-        var _candidate = _paths[_i], _eligible = PointShop_GateMet(_candidate.gate, _candidate.area);
+        var _candidate = _paths[_i], _eligible = PointShop_GateMet(_candidate.gate, _candidate.area, _account);
         if ((_eligible && !_open) || (_eligible == _open && _candidate.price < _best.price)) {
             _best = _candidate; _open = _eligible;
         }
@@ -79,14 +103,6 @@ function PointShop_ShopQuote(_offer) {
 
 // The default lot keeps the 5:1 transfer cost while redeeming ten coins at once.
 function PointShop_TransferLot() { return variable_global_get("__PointShopCoins").transferLot; }
-
-function PointShop_CatalogOffer(_spec, _id, _area) {
-    var _key = _area ?? ("preview:" + string(_spec.island));
-    return {area: _area, branchKey: _key, island: _spec.island, region: _spec.region,
-        areaName: _spec.areaName,
-        item: _id, recipe: _spec.recipe, quantity: _spec.quantity, price: PointShop_ScaledPrice(_spec.price),
-        gate: _spec.gate, lockLabel: _spec.lockLabel};
-}
 
 function PointShop_RecordDungeonAccess(_record) {
     var _type = _record.typeID;
@@ -102,13 +118,12 @@ function PointShop_RecordDungeonAccess(_record) {
         // can still show the old lock while the live door has opened.
         var _entrance = _type == 0 ? 880 : _type == 8 ? 792 : _type == 19 ? 1506 : 1508;
         var _at = _type == 0 || _type == 8 ? method(undefined, asset_get_index("world_get_interactable_id_ij")) : undefined;
-        for (var _i = 0; _i < instance_number(objInteractableDoor); _i++) {
-            var _door = instance_find(objInteractableDoor, _i);
-            var _data = _door.persistentData;
+        with (objInteractableDoor) {
+            var _door = id, _data = persistentData;
             if (!is_struct(_data) || _data.interactableID != _entrance || _door.is_locked()) continue;
             // Match the paired stair/vine, not nearby doors using the same asset.
-            if (_type == 0 && _at(_door.i, _door.j - 8) != 877) continue;
-            if (_type == 8 && _at(_door.i, _door.j - 2) != 1049) continue;
+            if (_type == 0 && _at(i, j - 8) != 877) continue;
+            if (_type == 8 && _at(i, j - 2) != 1049) continue;
             variable_struct_set(_record, _access, true);
             break;
         }
@@ -123,8 +138,8 @@ function PointShop_RecordCoralAccess(_record) {
     if (WORLD.currentRegion == 2) {
         _record.coralUnderwater = true;
     } else if (WORLD.currentRegion == 0) {
-        for (var _i = 0; _i < instance_number(objInteractableTurtleEntrance); _i++) {
-            if (!instance_find(objInteractableTurtleEntrance, _i).canInteract) continue;
+        with (objInteractableTurtleEntrance) {
+            if (!canInteract) continue;
             _record.coralUnderwater = true;
             break;
         }
@@ -134,12 +149,12 @@ function PointShop_RecordCoralAccess(_record) {
 function PointShop_RecordGhostWeaponAccess(_record) {
     if (WORLD.currentRegion != 0 || variable_struct_get(_record, "ghostWeaponChest") == true) return;
     var _at = method(undefined, asset_get_index("world_get_interactable_id_ij"));
-    for (var _i = 0; _i < instance_number(objInteractableDoor); _i++) {
-        var _door = instance_find(objInteractableDoor, _i), _data = _door.persistentData;
+    with (objInteractableDoor) {
+        var _door = id, _data = persistentData;
         if (!is_struct(_data) || _data.interactableID != 794 || _door.is_locked()) continue;
         // The observed town room has two weapon chests five cells north of
         // this door. Other Ghostlands rooms reuse the same native door ID.
-        if (_at(_door.i - 1, _door.j - 5) != 3 || _at(_door.i + 1, _door.j - 5) != 3) continue;
+        if (_at(i - 1, j - 5) != 3 || _at(i + 1, j - 5) != 3) continue;
         _record.ghostWeaponChest = true;
         break;
     }
@@ -148,11 +163,10 @@ function PointShop_RecordGhostWeaponAccess(_record) {
 function PointShop_RecordHiveEggChestAccess(_record) {
     if (variable_struct_get(_record, "hiveEggChest") == true) return;
     // The reusable egg chest and the natural locked shell are different IDs.
-    for (var _i = 0; _i < instance_number(objInteractableChest); _i++) {
-        var _chest = instance_find(objInteractableChest, _i), _data = _chest.persistentData;
-        if (!is_struct(_data) || _data.interactableID != 1761 || (_data.lockItem ?? 0) > 0) continue;
+    with (objInteractableChest) {
+        if (!is_struct(persistentData) || persistentData.interactableID != 1761 || (persistentData.lockItem ?? 0) > 0) continue;
         _record.hiveEggChest = true;
-        return;
+        break;
     }
 }
 

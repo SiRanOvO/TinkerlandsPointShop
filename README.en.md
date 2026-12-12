@@ -6,8 +6,8 @@ Point Shop gives you a predictable alternative to farming selected random drops.
 
 ## Install
 
-1. Download `Point_Shop_*.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest). Use the mod ZIP, not GitHub's automatically generated **Source code** archive.
-2. Exit the game. Use Steam's **Browse local files** to find the Tinkerlands installation folder. Put the ZIP in its `mods` folder **without extracting it**. Create the folder if needed.
+1. Download `Point_Shop_1.0.2.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest). Skip GitHub's automatically generated **Source code** archives.
+2. Exit the game. Use Steam's **Browse local files** to find the Tinkerlands installation folder. Put the ZIP in its `mods` folder **without extracting it**. Create the folder if needed. When upgrading, move the old Point Shop ZIP out of that folder so only one version loads. Your characters, worlds, and point balances carry over.
 3. Start the game and enter a single-player world. Left-click a balance in the on-screen HUD to open that shop. No other mod is required.
 
 **Changing languages:** Point Coins still drop, can be bought, and can be picked up after an in-game language change without restarting. This applies only to Point Shop items.

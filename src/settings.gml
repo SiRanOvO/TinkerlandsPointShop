@@ -8,8 +8,40 @@ function PointShop_WriteEconomyOption(_id, _section, _key, _value) {
     ini_open("point_shop.ini");
     ini_write_real(_section, _key, _value);
     ini_close();
-    if (_id == "transferLot") _s.transferLot = [_s.transferLot[0], _value];
-    else variable_struct_set(_s, _id, _value);
+    if (_id == "transferLot") {
+        _s.transferLot = [_s.transferLot[0], _value];
+        // OrderBranchRows puts the unique coin lot last. Previews have no lot.
+        var _branches = PointShop_ShopState().branches;
+        for (var _i = 0; _i < array_length(_branches); _i++) {
+            var _rows = _branches[_i].rows;
+            if (array_length(_rows) == 0) continue;
+            var _last = _rows[array_length(_rows) - 1];
+            if (_last.item == "PointShop@point_coin") _last.price = _value;
+        }
+    } else {
+        if (_id == "priceScale" && _s.priceScale != _value)
+            PointShop_RescaleOffers(PointShop_ShopState().branches, _s.priceScale, _value);
+        variable_struct_set(_s, _id, _value);
+    }
+}
+
+// catalog_prices.offer_price always starts with integer base prices.
+// The filtered shelf shares the original offers, including their alternate routes.
+function PointShop_RescaleOffers(_branches, _old, _new) {
+    for (var _i = 0; _i < array_length(_branches); _i++) {
+        var _rows = _branches[_i].rows;
+        for (var _j = 0; _j < array_length(_rows); _j++) {
+            var _row = _rows[_j];
+            if (_row.item == "PointShop@point_coin") continue;
+            _row.price = (_row.price / _old) * _new;
+            var _paths = variable_struct_get(_row, "alternates");
+            if (is_undefined(_paths)) continue;
+            for (var _k = 0; _k < array_length(_paths); _k++) {
+                var _path = _paths[_k];
+                _path.price = (_path.price / _old) * _new;
+            }
+        }
+    }
 }
 
 function PointShop_ReadScale() { return variable_global_get("__PointShopCoins").priceScale; }
@@ -24,8 +56,8 @@ function PointShop_WriteElite(_v) { PointShop_WriteEconomyOption("elite", "Rewar
 function PointShop_WriteBoss(_v) { PointShop_WriteEconomyOption("boss", "Rewards", "Boss", clamp(floor(_v), 1, 999)); }
 function PointShop_WriteTransfer(_v) { PointShop_WriteEconomyOption("transferLot", "Transfer", "Price", max(floor(_v), 11)); }
 
-function PointShop_ScaledPrice(_price) {
-    return round(_price * variable_global_get("__PointShopCoins").priceScale / @DEFAULT_PRICE_SCALE@);
+function PointShop_ScaledPrice(_price, _scale = PointShop_ReadScale()) {
+    return round(_price * _scale / @DEFAULT_PRICE_SCALE@);
 }
 
 OnModUpdate(function() {

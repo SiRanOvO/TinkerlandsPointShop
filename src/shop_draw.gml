@@ -7,72 +7,79 @@ function PointShop_Line(_g, _x, _y, _text, _colour, _scale = 1, _align = 4) {
     GUI.DrawText(_g.x + _x * _g.z, _g.y + _y * _g.z, _text, _align, _colour, 1, _scale * _g.z);
 }
 
-function PointShop_ShopGlyphs(_ui) {
-    var _fonts = variable_global_get("__FONTS"), _locale = variable_global_get("__LANG_ENUM");
-    if (_ui.font == _fonts.normal && _ui.locale == _locale && _ui.fontRows == _ui.branches) return;
-    var _text = "积分商店币兑换暂无商品不足蓝图交付失败搜索名称未找到匹配先到达该岛屿类型［］";
-    for (var _i = 0; _i < array_length(_ui.branches); _i++) {
-        var _branch = _ui.branches[_i];
-        _text += _branch.name[1];
-        for (var _j = 0; _j < array_length(_branch.rows); _j++) {
-            var _row = _branch.rows[_j], _paths = variable_struct_get(_row, "alternates");
-            _text += _row.lockLabel[1] + PointShop_ShopItemName(_row);
-            if (is_struct(_row.gate) && variable_struct_exists(_row.gate, "accessLabel")) _text += _row.gate.accessLabel[1];
-            if (!is_undefined(_paths))
-                for (var _k = 0; _k < array_length(_paths); _k++) _text += _paths[_k].lockLabel[1];
-        }
-    }
+function PointShop_EnsureGlyphs(_text, _fonts) {
     var _ensure = method(undefined, asset_get_index("font_ttf_ensure"));
     _ensure(_text, _fonts.normalString);
-    _ui.font = _fonts.normal; _ui.locale = _locale; _ui.fontRows = _ui.branches;
 }
 
-function PointShop_ShopTextWidth(_ui, _text) {
+function PointShop_ShopGlyphs(_ui, _chinese) {
+    var _fonts = variable_global_get("__FONTS"), _locale = variable_global_get("__LANG_ENUM");
+    if (_ui.locale == _locale && _ui.font == _fonts.normal && _ui.fontName == _fonts.normalString) return;
+    if (_chinese) {
+        // The traditional atlas needs simplified labels. Include search punctuation in that same update.
+        var _fixed = "@SHOP_GLYPHS@";
+        if (variable_global_get("__ALL_LANGS__")[_locale] == "chinese_traditional") _fixed += "［］";
+        PointShop_EnsureGlyphs(_fixed, _fonts);
+    }
+    _ui.fontLabels = {};
+    _ui.branchLabels = {};
+    _ui.widths = {};
+    _ui.searchLabel = undefined;
+    _ui.font = _fonts.normal; _ui.fontName = _fonts.normalString; _ui.locale = _locale;
+}
+
+function PointShop_ShopTextWidth(_ui, _text, _slot = undefined) {
+    // Only retain the most recent string for each changing footer or tooltip field.
+    if (!is_undefined(_slot)) {
+        var _last = variable_struct_get(_ui.widths, _slot);
+        if (!is_undefined(_last) && _last.text == _text) return _last.width;
+    }
     // Measure the font and scale used by GUI.DrawText, not the raw TTF size.
     var _font = variable_global_get("__FONTS").normalString;
     var _element = _ui.measure("[" + _font + "]" + _text);
     _element.starting_format(_font, c_white);
-    return _element.get_width();
+    var _width = _element.get_width();
+    if (!is_undefined(_slot)) variable_struct_set(_ui.widths, _slot, {text: _text, width: _width});
+    return _width;
 }
 
-function PointShop_ShopFit(_text, _width, _scale) {
+function PointShop_ShopFit(_text, _width, _scale, _measured = undefined) {
     var _ui = PointShop_ShopState(), _nativeScale = _ui.textScale(_scale);
-    if (PointShop_ShopTextWidth(_ui, _text) * _nativeScale <= _width) return _text;
+    if ((_measured ?? PointShop_ShopTextWidth(_ui, _text)) * _nativeScale <= _width) return _text;
     var _n = string_length(_text);
     while (_n > 0 && PointShop_ShopTextWidth(_ui, string_copy(_text, 1, _n) + "...") * _nativeScale > _width) _n--;
     return string_copy(_text, 1, _n) + "...";
 }
 
-function PointShop_FitTextScale(_ui, _text, _width, _base) {
-    return _base * min(1, _width / max(1, PointShop_ShopTextWidth(_ui, _text) * _ui.textScale(_base)));
+function PointShop_FitTextScale(_ui, _text, _width, _base, _measured = undefined) {
+    return _base * min(1, _width / max(1, (_measured ?? PointShop_ShopTextWidth(_ui, _text)) * _ui.textScale(_base)));
 }
 
-function PointShop_ShopIcon(_g, _offer, _x, _y, _side, _alpha) {
-    var _sprite, _blueprint = false;
-    if (_offer.item == "PointShop@point_coin") {
-        _sprite = PointShop_CoinSprite();
-        _side = 15;
+function PointShop_SearchText(_ui, _editing, _chinese, _width, _scale) {
+    var _last = _ui.searchLabel, _nativeScale = _ui.textScale(_scale);
+    if (is_struct(_last) && _last.query == _ui.query && _last.editing == _editing
+        && _last.width == _width && _last.scale == _nativeScale) return _last.text;
+    var _text = _ui.query == "" && !_editing ? PointShop_Text("Search items", "搜索商品") : _ui.query;
+    // The native font parses bracket markup. Display literal glyphs and measure after preparing them.
+    _text = string_replace_all(string_replace_all(_text, "[", "［"), "]", "］");
+    if (_chinese && _ui.query != "" && (!is_struct(_last) || _last.query != _ui.query)) {
+        var _needed = _text;
+        if (string_pos("［", _text) > 0 || string_pos("］", _text) > 0) _needed += "［］";
+        PointShop_EnsureGlyphs(_needed, variable_global_get("__FONTS"));
     }
-    else {
-        var _recipe = PointShop_RecipeRow(variable_struct_get(_offer, "recipe"));
-        _blueprint = !is_undefined(_recipe);
-        var _id = _blueprint ? _recipe[2] : _offer.item;
-        _sprite = variable_global_get("__DB_ITEM")[_id][5];
-    }
-    PointShop_ShopSprite(_g, _sprite, _x, _y, _side, _alpha, _blueprint);
+    if (_editing) _text += "|";
+    _text = PointShop_ShopFit(_text, _width, _scale);
+    _ui.searchLabel = {query: _ui.query, editing: _editing, width: _width, scale: _nativeScale, text: _text};
+    return _text;
 }
 
-function PointShop_ShopSprite(_g, _sprite, _x, _y, _side, _alpha = 1, _blueprint = false) {
+function PointShop_ShopSprite(_g, _sprite, _x, _y, _side, _alpha = 1) {
     if (!sprite_exists(_sprite)) return;
     var _w = sprite_get_width(_sprite), _h = sprite_get_height(_sprite);
     var _s = _side * _g.z / max(_w, _h);
     var _cx = _g.x + _x * _g.z + (sprite_get_xoffset(_sprite) - _w * 0.5) * _s;
     var _cy = _g.y + _y * _g.z + (sprite_get_yoffset(_sprite) - _h * 0.5) * _s;
     draw_sprite_ext(_sprite, 0, _cx, _cy, _s, _s, 0, c_white, _alpha);
-    if (_blueprint) {
-        var _ui = PointShop_ShopState(), _badge = _ui.blueprintBadge;
-        _badge(_cx, _cy, _s, _s, 0, c_white, _alpha, _s);
-    }
 }
 
 function PointShop_ShopStatus(_ui) {
@@ -87,7 +94,8 @@ function PointShop_ShopStatus(_ui) {
 function PointShop_DrawShop(_guiX, _guiY) {
     var _ui = PointShop_ShopState();
     if (!_ui.open || PointShop_NativeModal()) return;
-    if (PointShop_Chinese()) PointShop_ShopGlyphs(_ui);
+    var _chinese = PointShop_Chinese();
+    PointShop_ShopGlyphs(_ui, _chinese);
     var _g = PointShop_ShopLayout(), _count = array_length(_ui.rows);
     var _oldColour = draw_get_color(), _oldAlpha = draw_get_alpha();
     var _text = make_color_rgb(243, 233, 245), _muted = make_color_rgb(199, 185, 209);
@@ -121,28 +129,35 @@ function PointShop_DrawShop(_guiX, _guiY) {
     var _search = _g.search, _editing = instance_exists(_ui.editor);
     PointShop_Box(_g, _search[0], _search[1], _search[2], _search[3], _editing ? _gold : _rule);
     PointShop_Box(_g, _search[0] + 1, _search[1] + 1, _search[2] - 2, _search[3] - 2, _field);
-    var _queryText = _ui.query == "" && !_editing ? PointShop_Text("Search items", "搜索商品") : _ui.query;
-    // The native font parses bracket markup; display literal bracket glyphs for typed input.
-    _queryText = string_replace_all(string_replace_all(_queryText, "[", "［"), "]", "］");
-    if (_editing) _queryText += "|";
     var _searchScale = 1.1;
-    PointShop_Line(_g, _search[0] + 8, 22, PointShop_ShopFit(_queryText, _search[2] - 34, _searchScale),
+    PointShop_Line(_g, _search[0] + 8, 22, PointShop_SearchText(_ui, _editing, _chinese, _search[2] - 34, _searchScale),
         _ui.query == "" && !_editing ? _muted : _text, _searchScale);
     if (_ui.query != "") PointShop_Line(_g, _g.clearSearch[0] + 12, 22, "x", _muted, 1.13, 5);
 
     var _coin = PointShop_CoinSprite();
     var _branches = array_length(_ui.branches);
-    var _balance = _branches > 0 ? PointShop_Balance(_ui.branches[_ui.branch].wallet) : 0;
+    var _account = PointShop_Account(false);
+    var _balance = _branches > 0 ? PointShop_Balance(_ui.branches[_ui.branch].wallet, _account) : 0;
     PointShop_Box(_g, 17, _g.gridY, 123, _g.gridBottom - _g.gridY, _nav);
-    for (var _i = 0; _i < min(6, _branches - _ui.menuOffset); _i++) {
-        var _j = _ui.menuOffset + _i, _branch = _ui.branches[_j], _tab = PointShop_BranchCard(_g, _i);
+    var _visibleBranches = min(6, _branches - _ui.menuOffset), _tabScale = undefined;
+    var _labelX = _g.x + (_g.tabs[0][0] + 30) * _g.z;
+    for (var _i = 0; _i < _visibleBranches; _i++) {
+        var _j = _ui.menuOffset + _i, _branch = _ui.branches[_j], _tab = _g.tabs[_i];
         var _current = _j == _ui.branch, _hover = PointShop_ShopHit(_mouseX, _mouseY, _tab);
         if (_current || _hover) PointShop_Box(_g, _tab[0], _tab[1], _tab[2], _tab[3], _current ? _active : _hoverFill);
         if (_current) PointShop_Box(_g, _tab[0], _tab[1], 2, _tab[3], _gold);
-        PointShop_ShopSprite(_g, _branch.icon, _tab[0] + 15, _tab[1] + 14, 17);
-        var _name = PointShop_ShopLabel(_branch.name);
-        var _nameScale = max(0.93, PointShop_FitTextScale(_ui, _name, 89, 1.08));
-        PointShop_Line(_g, _tab[0] + 30, _tab[1] + 14, PointShop_ShopFit(_name, 89, _nameScale), _text, _nameScale);
+        var _mid = _tab[1] + _tab[3] * 0.5;
+        PointShop_ShopSprite(_g, _branch.icon, _tab[0] + 15, _mid, 17);
+        // Native text scaling must follow the icon, as on the balance HUD.
+        if (_i == 0) _tabScale = _ui.textScale(1.08);
+        var _name = _branch.name[_chinese ? 1 : 0], _tabLabel = variable_struct_get(_ui.branchLabels, _name);
+        if (is_undefined(_tabLabel) || _tabLabel.scale != _tabScale) {
+            var _nameWidth = PointShop_ShopTextWidth(_ui, _name);
+            var _nameScale = max(0.93, PointShop_FitTextScale(_ui, _name, 89, 1.08, _nameWidth));
+            _tabLabel = {text: PointShop_ShopFit(_name, 89, _nameScale, _nameWidth), size: _nameScale, scale: _tabScale};
+            variable_struct_set(_ui.branchLabels, _name, _tabLabel);
+        }
+        GUI.DrawText(_labelX, _g.y + _mid * _g.z, _tabLabel.text, 4, _text, 1, _tabLabel.size * _g.z);
     }
     if (_branches > 6) {
         var _track = _g.gridBottom - _g.gridY, _thumb = max(12, _track * 6 / _branches);
@@ -151,25 +166,55 @@ function PointShop_DrawShop(_guiX, _guiY) {
     }
     PointShop_ShopSprite(_g, _coin, 29, _footerY, 10);
     var _balanceText = string(_balance);
-    PointShop_Line(_g, 39, _footerY, _balanceText, _gold, PointShop_FitTextScale(_ui, _balanceText, 96, 1.31));
+    var _balanceWidth = PointShop_ShopTextWidth(_ui, _balanceText, "balance");
+    PointShop_Line(_g, 39, _footerY, _balanceText, _gold, PointShop_FitTextScale(_ui, _balanceText, 96, 1.31, _balanceWidth));
     if (_count == 0) {
         PointShop_Line(_g, (_g.gridX + _gridRight) * 0.5, (_g.gridY + _g.gridBottom) * 0.5, _ui.query == ""
             ? PointShop_Text("No offers", "暂无商品") : PointShop_Text("No matching items", "未找到匹配商品"), _muted, 1.15, 5);
         draw_set_color(_oldColour); draw_set_alpha(_oldAlpha);
         return;
     }
-    var _selectedOffer = _ui.rows[_ui.selected];
-    var _hovered = undefined;
-    for (var _i = 0; _i < min(_count - _ui.offset, _g.visible); _i++) {
-        var _entry = PointShop_ShopQuote(_ui.rows[_i + _ui.offset]), _card = PointShop_ShopCard(_g, _i);
-        var _x = _card[0], _y = _card[1], _selected = _i + _ui.offset == _ui.selected;
-        var _ready = PointShop_GateMet(_entry.gate, _entry.area);
-        var _hover = PointShop_ShopHit(_mouseX, _mouseY, _card);
-        if (_hover) _hovered = _i + _ui.offset;
-        PointShop_Box(_g, _x, _y, _card[2], _card[3], _selected ? _gold : _slotEdge);
-        PointShop_Box(_g, _x + 1, _y + 1, _card[2] - 2, _card[3] - 2,
-            _selected ? _active : _hover ? _hoverFill : _ready ? _slot : _locked);
-        PointShop_ShopIcon(_g, _entry, _x + _card[2] * 0.5, _y + _card[3] * 0.5, 23, _ready ? 1 : 0.48);
+    var _offer = undefined, _unlocked = false;
+    var _visibleCards = min(_count - _ui.offset, _g.visible);
+    var _hit = PointShop_CardAt(_g, _mouseX, _mouseY, _visibleCards);
+    var _selectedCell = _ui.selected - _ui.offset;
+    var _focus = _hit >= 0 ? _hit : _selectedCell;
+    var _items = variable_global_get("__DB_ITEM"), _badge = _ui.blueprintBadge;
+    var _itemSide = 23 * _g.z, _coinSide = 15 * _g.z;
+    // Effects and site access can change while the shop is open. Discard results after this draw.
+    var _checks = {}, _rows = _ui.rows, _first = _ui.offset, _cells = _g.cells;
+    for (var _i = 0; _i < _visibleCards; _i++) {
+        var _entry = _rows[_i + _first], _cell = _cells[_i];
+        if (variable_struct_exists(_entry, "alternates")) _entry = PointShop_ShopQuote(_entry, _account);
+        var _selected = _i == _selectedCell;
+        var _ready = true;
+        if (!is_undefined(_entry.gate)) {
+            var _key = _entry.drawGate;
+            _ready = variable_struct_get(_checks, _key);
+            if (is_undefined(_ready)) {
+                _ready = PointShop_GateMet(_entry.gate, _entry.area, _account);
+                variable_struct_set(_checks, _key, _ready);
+            }
+        }
+        if (_i == _focus) {
+            _offer = _entry; _unlocked = _ready;
+        }
+        draw_set_color(_selected ? _gold : _slotEdge);
+        draw_rectangle(_cell.left, _cell.top, _cell.right, _cell.bottom, false);
+        draw_set_color(_selected ? _active : _hit == _i ? _hoverFill : _ready ? _slot : _locked);
+        draw_rectangle(_cell.innerLeft, _cell.innerTop, _cell.innerRight, _cell.innerBottom, false);
+        var _isCoin = _entry.item == "PointShop@point_coin";
+        var _recipe = _isCoin || is_undefined(_entry.recipe) ? undefined : PointShop_RecipeRow(_entry.recipe);
+        var _blueprint = !is_undefined(_recipe);
+        var _sprite = _isCoin ? _coin : _items[_blueprint ? _recipe[2] : _entry.item][5];
+        if (!sprite_exists(_sprite)) continue;
+        var _w = sprite_get_width(_sprite), _h = sprite_get_height(_sprite);
+        var _s = (_isCoin ? _coinSide : _itemSide) / max(_w, _h), _alpha = _ready ? 1 : 0.48;
+        // Only the cell centre is fixed. A mod can change the sprite or its origin while the shop is open.
+        var _cx = _cell.cx + (sprite_get_xoffset(_sprite) - _w * 0.5) * _s;
+        var _cy = _cell.cy + (sprite_get_yoffset(_sprite) - _h * 0.5) * _s;
+        draw_sprite_ext(_sprite, 0, _cx, _cy, _s, _s, 0, c_white, _alpha);
+        if (_blueprint) _badge(_cx, _cy, _s, _s, 0, c_white, _alpha, _s);
     }
 
     if (_count > _g.visible) {
@@ -179,23 +224,35 @@ function PointShop_DrawShop(_guiX, _guiY) {
         PointShop_Box(_g, 578, _g.gridY, 3, _track, _nav);
         PointShop_Box(_g, 578, _g.gridY + (_track - _thumb) * (_ui.offset / _g.columns) / (_totalRows - _shownRows), 3, _thumb, _rule);
     }
-    var _offer = PointShop_ShopQuote(is_undefined(_hovered) ? _selectedOffer : _ui.rows[_hovered]);
-    var _unlocked = PointShop_GateMet(_offer.gate, _offer.area);
-    var _detail = is_undefined(_hovered) || _hovered == _ui.selected ? PointShop_ShopStatus(_ui) : "";
-    if (!_unlocked) _detail = PointShop_ShopLabel(PointShop_SiteAccessMet(_offer.gate, _offer.area)
+    // The selection may be scrolled off the rack. Otherwise use the quote already drawn above.
+    if (is_undefined(_offer)) {
+        _offer = PointShop_ShopQuote(_ui.rows[_ui.selected], _account);
+        _unlocked = PointShop_GateMet(_offer.gate, _offer.area, _account);
+    }
+    var _detail = _focus == _selectedCell ? PointShop_ShopStatus(_ui) : "";
+    if (!_unlocked) _detail = PointShop_ShopLabel(PointShop_SiteAccessMet(_offer.gate, _offer.area, _account)
         ? _offer.lockLabel : _offer.gate.accessLabel);
     else if (is_undefined(_offer.area)) _detail = PointShop_Text("Visit this island first", "先到达该岛屿");
-    if (_detail != "") PointShop_Line(_g, _g.gridX, _footerY, _detail, _muted, PointShop_FitTextScale(_ui, _detail, 305, 1.15));
+    if (_detail != "") {
+        var _detailWidth = PointShop_ShopTextWidth(_ui, _detail, "detail");
+        PointShop_Line(_g, _g.gridX, _footerY, _detail, _muted, PointShop_FitTextScale(_ui, _detail, 305, 1.15, _detailWidth));
+    }
     var _priceText = string(_offer.price);
-    var _priceScale = PointShop_FitTextScale(_ui, _priceText, 72, 1.26);
-    var _priceWidth = PointShop_ShopTextWidth(_ui, _priceText) * _ui.textScale(_priceScale);
+    var _priceMeasure = PointShop_ShopTextWidth(_ui, _priceText, "price");
+    var _priceScale = PointShop_FitTextScale(_ui, _priceText, 72, 1.26, _priceMeasure);
+    var _priceWidth = _priceMeasure * _ui.textScale(_priceScale);
     PointShop_ShopSprite(_g, _coin, _gridRight - _priceWidth - 10, _footerY, 10);
     PointShop_Line(_g, _gridRight, _footerY, _priceText, _gold, _priceScale, 6);
-    if (!is_undefined(_hovered)) {
+    if (_hit >= 0) {
         var _label = PointShop_ShopItemName(_offer);
         if (_offer.quantity > 1) _label += " x" + string(_offer.quantity);
-        var _tipScale = PointShop_FitTextScale(_ui, _label, 552, 1.15);
-        var _tooltipW = PointShop_ShopTextWidth(_ui, _label) * _ui.textScale(_tipScale) + 16;
+        if (_chinese && !variable_struct_exists(_ui.fontLabels, _label)) {
+            PointShop_EnsureGlyphs(_label, variable_global_get("__FONTS"));
+            variable_struct_set(_ui.fontLabels, _label, true);
+        }
+        var _tipMeasure = PointShop_ShopTextWidth(_ui, _label, "tip");
+        var _tipScale = PointShop_FitTextScale(_ui, _label, 552, 1.15, _tipMeasure);
+        var _tooltipW = _tipMeasure * _ui.textScale(_tipScale) + 16;
         var _tipX = clamp(_mouseX + 12, 8, 580 - _tooltipW), _tipY = _mouseY + 15;
         PointShop_Box(_g, _tipX, _tipY, _tooltipW, 26, _rule);
         PointShop_Box(_g, _tipX + 1, _tipY + 1, _tooltipW - 2, 24, _field);

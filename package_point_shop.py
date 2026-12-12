@@ -24,7 +24,13 @@ def write_package(root, target, version, catalog, price_scale):
     }
     # Used by native pickup notifications only; never offered as a physical item.
     notice = {**coin, "id": 64033, "key": "PointShop@island_notice_placeholder", "show": 0}
-    code = "\n".join((root / "src" / name).read_text(encoding="utf-8") for name in RUNTIME_PARTS)
+    parts = {name: (root / "src" / name).read_text(encoding="utf-8") for name in RUNTIME_PARTS}
+    # The pickup label table includes islands with no shop. Stock already includes every branch and gate.
+    stock = catalog[catalog.index("function PointShop_CatalogStock()"):]
+    labels = parts["shop_ui.gml"] + parts["shop_draw.gml"] + stock
+    # Full-width brackets are used only for literal search input.
+    glyphs = "".join(sorted(c for c in set(labels) if ord(c) >= 128 and c not in "［］"))
+    code = "\n".join(parts.values()).replace("@SHOP_GLYPHS@", glyphs)
     code = code.replace("@DEFAULT_PRICE_SCALE@", str(price_scale)) + "\n" + catalog
     script = {"key": "PointShop@coins", "id": 64032, "event": "E_CS_EVENT.None",
               "code": code.replace(",", "#$#").replace('"', "%$%")}
