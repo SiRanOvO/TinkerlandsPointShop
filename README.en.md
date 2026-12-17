@@ -2,11 +2,11 @@
 
 [简体中文](README.md) · **English** · [Download the latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest)
 
-Point Shop gives you a predictable alternative to farming selected random drops. Pick up Point Coins from defeated enemies and spend the island's points on weapons, accessories, blueprints, permanent upgrades, and selected boss loot. It supports **single-player on Steam Tinkerlands 0.4.1.0**.
+Point Shop gives you a predictable alternative to farming selected random drops. Pick up Point Coins from defeated enemies and spend the island's points on weapons, accessories, instruments, hooks, blueprints, permanent upgrades, and selected boss loot. It supports **single-player on Steam Tinkerlands 0.4.1.0**.
 
 ## Install
 
-1. Download `Point_Shop_1.0.2.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest). Skip GitHub's automatically generated **Source code** archives.
+1. This build uses `Point_Shop_1.1.0.zip`. Public builds are available under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsPointShop/releases/latest). Skip GitHub's automatically generated **Source code** archives.
 2. Exit the game. Use Steam's **Browse local files** to find the Tinkerlands installation folder. Put the ZIP in its `mods` folder **without extracting it**. Create the folder if needed. When upgrading, move the old Point Shop ZIP out of that folder so only one version loads. Your characters, worlds, and point balances carry over.
 3. Start the game and enter a single-player world. Left-click a balance in the on-screen HUD to open that shop. No other mod is required.
 
@@ -18,7 +18,7 @@ Point Shop gives you a predictable alternative to farming selected random drops.
 - **Find an offer:** Select a branch on the left. Search filters that branch only; Chinese locales accept full pinyin and initials such as `shengminghua` and `smh`. Hover for the item name. The footer shows the balance, quote, and any unmet requirement. Enter confirms search only.
 - **Redeem:** Left-click an item slot for one offer. You can purchase remotely after visiting the branch's island type, but not spend another branch's balance. Boss stock and blueprints retain their original progression requirements; souls also require an active truth effect. Items that do not fit in your inventory drop at your feet.
 - **Transfer points:** By default, 50 points buy 10 Point Coins. Drop and pick them up on the destination island for 1 point per coin there.
-- **Move the HUD:** Right-drag to reposition it and scroll over it to see more balances. The shop and the native backpack open and close independently.
+- **Move the HUD:** Right-drag to reposition it. The HUD shows only the local branch, or Main Island if there is no local shop. Switch branches inside the shop to see other balances. Point deposits still follow the usual island rules. The shop and the native backpack open and close independently.
 
 ## Optional settings
 

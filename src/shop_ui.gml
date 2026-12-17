@@ -1,8 +1,3 @@
-function PointShop_Chinese() {
-    var _language = variable_global_get("__ALL_LANGS__")[variable_global_get("__LANG_ENUM")];
-    return _language == "chinese_simplified" || _language == "chinese_traditional";
-}
-
 function PointShop_Text(_english, _chinese) { return PointShop_Chinese() ? _chinese : _english; }
 
 function PointShop_ShopState() { return variable_global_get("__PointShopUi"); }
@@ -170,10 +165,6 @@ function PointShop_ShopLayout() {
     return _g;
 }
 
-function PointShop_ShopHit(_x, _y, _r) {
-    return _x >= _r[0] && _x < _r[0] + _r[2] && _y >= _r[1] && _y < _r[1] + _r[3];
-}
-
 function PointShop_ShopCard(_g, _index) {
     return [_g.gridX + (_index mod _g.columns) * (_g.cardW + _g.gap),
         _g.gridY + (_index div _g.columns) * (_g.cardH + _g.gap), _g.cardW, _g.cardH];
@@ -241,9 +232,7 @@ function PointShop_SuppressPointer(_left, _right) {
         "__K_INVENTORY_PICKUP_ITEM_PRESSED", "__K_INVENTORY_PICKUP_ITEM_RELEASED"];
     if (_right) _keys = array_concat(_keys, ["__K_USE_ITEM_ALT", "__K_USE_ITEM_ALT_PRESSED", "__K_USE_ITEM_ALT_RELEASED",
         "__K_MENU_RIGHT_CLICK", "__K_MENU_RIGHT_CLICK_PRESSED", "__K_MENU_RIGHT_CLICK_RELEASED", "__K_INVENTORY_DROP_ITEM_PRESSED"]);
-    for (var _i = 0; _i < array_length(_keys); _i++) {
-        if (variable_global_exists(_keys[_i])) variable_global_set(_keys[_i], false);
-    }
+    PointShop_ClearActions(_keys);
 }
 
 function PointShop_NativeModal() {
@@ -274,7 +263,7 @@ OnModLoad(function() {
     variable_global_set("__PointShopUi", {open: false, closing: false, ownsLeft: false, ownsRight: false,
         selected: 0, offset: 0, rows: [], result: "", layout: undefined,
         world: "", branchKey: "", branch: 0, branches: [], menuOffset: 0,
-        panel: false, panelBranches: [], panelOffset: 0, pendingBranch: undefined,
+        panel: false, panelBranch: undefined, pendingBranch: undefined,
         panelLayout: undefined, panelMetrics: undefined,
         panelX: _x, panelY: _y, panelDrag: undefined, panelAccount: undefined, panelIsland: undefined, panelLocale: -1,
         inventoryOpen: method(undefined, asset_get_index("container_get_open")),

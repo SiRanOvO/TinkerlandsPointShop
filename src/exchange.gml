@@ -18,7 +18,11 @@ function PointShop_DeliverBlueprint(_bag, _p, _baseItem, _recipe) {
     var _w = _width(_bag), _h = _height(_bag);
     for (var _j = 0; _j < _h; _j++) for (var _i = 0; _i < _w; _i++) {
         if (!is_undefined(Container.GetItem(_bag, _i, _j))) continue;
-        _insert(_i, _j, _baseItem, _bag, 1, 0, {recipeID: _recipe}, false);
+        // The native tooltip reads ItemData.mapchart even for recipe blueprints.
+        var _itemData = method(undefined, asset_get_index("ItemData"));
+        var _data = new _itemData();
+        _data.recipeID = _recipe;
+        _insert(_i, _j, _baseItem, _bag, 1, 0, _data, false);
         var _entry = Container.GetItem(_bag, _i, _j);
         if (!is_undefined(_entry) && Item.GetData(_entry, "recipeID") == _recipe) return {status: "ok", bag: 1, ground: 0};
         return {status: "delivery_failed", bag: 0, ground: 0};

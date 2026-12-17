@@ -1,22 +1,17 @@
 """Write the Point Shop game ZIP from authored scripts and an explicit catalog."""
 import json
-import re
+from siranlib import LANGUAGES, check_version, script_record, verify_package
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-LANGUAGES = (
-    "english", "spanish", "french", "german", "portuguese", "japanese",
-    "korean", "chinese_traditional", "chinese_simplified", "russian",
-)
 RUNTIME_PARTS = (
-    "wallet.gml", "coin_lookup_compat.gml", "coins.gml", "settings.gml", "coin_art.gml", "progression.gml",
+    "siranlib.gml", "wallet.gml", "coin_lookup_compat.gml", "coins.gml", "settings.gml", "coin_art.gml", "progression.gml",
     "exchange.gml", "catalog.gml", "pinyin_data.gml", "pinyin.gml", "shop_ui.gml",
     "shop_draw.gml", "inventory_panel.gml",
 )
 
 
 def write_package(root, target, version, catalog, price_scale):
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise ValueError(f"Expected a three-part version, got {version}")
+    check_version(version)
     coin = {
         "id": 64031, "key": "PointShop@point_coin", "name": "Points", "type": "Etc",
         "width": 1, "height": 1, "icon": "sprItemCoinCopper", "ingame_sprite": "sprItemCoinCopper", "quantity_max": 999,
@@ -32,8 +27,7 @@ def write_package(root, target, version, catalog, price_scale):
     glyphs = "".join(sorted(c for c in set(labels) if ord(c) >= 128 and c not in "［］"))
     code = "\n".join(parts.values()).replace("@SHOP_GLYPHS@", glyphs)
     code = code.replace("@DEFAULT_PRICE_SCALE@", str(price_scale)) + "\n" + catalog
-    script = {"key": "PointShop@coins", "id": 64032, "event": "E_CS_EVENT.None",
-              "code": code.replace(",", "#$#").replace('"', "%$%")}
+    script = script_record("PointShop@coins", 64032, code)
     entries = {language: "{}" for language in LANGUAGES}
     entries.update({
         "items/PointShop@point_coin.json": json.dumps(coin),
@@ -49,6 +43,5 @@ def write_package(root, target, version, catalog, price_scale):
             # Fixed entry metadata makes builds independent of file mtimes.
             package.writestr(ZipInfo(name), payload, compress_type=ZIP_DEFLATED)
     with ZipFile(target) as package:
-        if not all(isinstance(json.loads(package.read(lang)), dict) for lang in LANGUAGES):
-            raise ValueError("Every game language must have a JSON object")
+        verify_package(package, {"scripts/PointShop@coins.json": code})
     return target
