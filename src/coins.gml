@@ -56,7 +56,7 @@ OnMobSpawn(function(_mob) {
     if (!is_array(_nativeLoot)) {
         // Some real enemies have no normal-loot table (e.g. ghoul). A missing
         // table alone must not deny coins. Exclude mock/dev entities and traps.
-        if (!_row[72] || _row[5] <= 0 || _row[1] == "dev_mob") return;
+        if (!_row[_fields.can_be_damaged] || _row[_fields.body_damage] <= 0 || _row[1] == "dev_mob") return;
         _nativeLoot = [];
     }
     // Put the currency in the instance's native normal-loot pool. Native death still decides eligibility.

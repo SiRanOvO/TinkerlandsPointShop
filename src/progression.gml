@@ -50,8 +50,7 @@ function PointShop_CodexClearedKey(_mobs, _key) {
     return false;
 }
 
-function PointShop_EnrollProgression() {
-    var _account = PointShop_Account(true);
+function PointShop_EnrollProgression(_account = PointShop_Account(true)) {
     if (variable_struct_exists(_account, "bossClears")) return _account.bossClears;
     var _clears = {}, _baseline = PointShop_LegacyBaseline();
     var _mobs = variable_global_get("__DB_MOB"), _rows = PointShop_LegacyBosses();
@@ -99,12 +98,6 @@ function PointShop_GateMet(_gate, _area = undefined, _account = undefined) {
     }
     return _gate.nativeFlag == "" || PointShop_StageFlag(_gate.nativeFlag);
 }
-
-OnModUpdate(function() {
-    var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
-    if (!instance_exists(_p) || !MINIMAP.initialized || _s.online() || WORLD.currentRegion != _p.netRegion) return;
-    PointShop_EnrollProgression();
-});
 
 OnMobDeath(function(_mob) {
     var _s = variable_global_get("__PointShopCoins");

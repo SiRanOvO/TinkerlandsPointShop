@@ -27,9 +27,10 @@ function PointShop_OrderBranchRows(_rows) {
 
 function PointShop_SetOffers(_rows) {
     var _ui = PointShop_ShopState(), _branchIndex = {}, _home = 0;
-    var _previous = _ui.world == PointShop_WorldToken(false) ? _ui.branchKey : "";
+    var _world = PointShop_WorldToken(false);
+    var _previous = _ui.world == _world ? _ui.branchKey : "";
     var _keep = -1, _here = PointShop_AreaKey();
-    _ui.world = PointShop_WorldToken(false);
+    _ui.world = _world;
     _ui.branches = [];
     _ui.menuOffset = 0;
     for (var _i = 0; _i < array_length(_rows); _i++) {

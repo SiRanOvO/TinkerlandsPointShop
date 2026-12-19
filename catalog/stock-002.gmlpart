@@ -1,3 +1,4 @@
+{recipe: undefined, gate: {bosses: ["mineral_spider"], nativeFlag: "defeatedMineralSpider"}, lockLabel: ["Defeat Mineral Spider", "击败矿蛛"], island: 0, region: 2, areaName: ["Main Island", "主岛"], item: "staff_spider", quantity: 1, price: 200, drawGate: "38"},
 {recipe: undefined, gate: {bosses: ["mineral_spider"], nativeFlag: "defeatedMineralSpider", truthEffect: true}, lockLabel: ["Defeat Mineral Spider and have the Truth effect active", "需击败过矿蛛并持有真相效果"], island: 0, region: 2, areaName: ["Main Island", "主岛"], item: "soul_mineral_spider", quantity: 1, price: 180, drawGate: "39"},
 {recipe: undefined, gate: {bosses: ["boss_banshee"], nativeFlag: "defeatedBanshee"}, lockLabel: ["Defeat Banshee", "击败班西"], island: 11, region: 0, areaName: ["Ghostlands", "鬼境"], item: "phantom_knife", quantity: 1, price: 200, drawGate: "40"},
 {recipe: undefined, gate: {bosses: ["boss_banshee"], nativeFlag: "defeatedBanshee"}, lockLabel: ["Defeat Banshee", "击败班西"], island: 11, region: 0, areaName: ["Ghostlands", "鬼境"], item: "phantom_bow", quantity: 1, price: 200, drawGate: "40"},
@@ -77,4 +78,3 @@
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "mana_flower", island: 22, region: 0, areaName: ["High Orc Island", "高等奥克岛"], quantity: 1, price: 300},
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "life_fish", island: 22, region: 0, areaName: ["High Orc Island", "高等奥克岛"], quantity: 1, price: 360},
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "mana_fish", island: 22, region: 0, areaName: ["High Orc Island", "高等奥克岛"], quantity: 1, price: 300},
-{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "life_flower", island: 24, region: 0, areaName: ["Fungal Colony", "菌菇群落"], quantity: 1, price: 360},

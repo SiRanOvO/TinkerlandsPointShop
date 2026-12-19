@@ -176,7 +176,8 @@ OnModUpdate(function() {
     var _account = PointShop_Account(true);
     var _record = variable_struct_get(_account.catalogTypes, PointShop_IslandTypeKey(WORLD.islandID));
     if (is_undefined(_record) || _s.catalogWorld != _account || _s.catalogIsland != WORLD.name) {
-        _record = PointShop_RegisterCatalogIsland();
+        PointShop_EnrollProgression(_account);
+        _record = PointShop_RegisterCatalogIsland(_account);
         _s.catalogWorld = _account; _s.catalogIsland = WORLD.name;
     }
     if (_record.typeID == 12) PointShop_RecordCoralAccess(_record);

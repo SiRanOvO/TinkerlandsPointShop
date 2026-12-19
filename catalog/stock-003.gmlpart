@@ -1,3 +1,4 @@
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "life_flower", island: 24, region: 0, areaName: ["Fungal Colony", "菌菇群落"], quantity: 1, price: 360},
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "mana_flower", island: 24, region: 0, areaName: ["Fungal Colony", "菌菇群落"], quantity: 1, price: 300},
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "defense_flower", island: 24, region: 0, areaName: ["Fungal Colony", "菌菇群落"], quantity: 1, price: 440},
 {recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "life_fish", island: 24, region: 0, areaName: ["Fungal Colony", "菌菇群落"], quantity: 1, price: 360},

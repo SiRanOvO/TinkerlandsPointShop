@@ -1,21 +1,24 @@
-function PointShop_RestoreCoinKey(_dictionary, _key) {
-    if (ds_map_exists(_dictionary, _key)) return; // Prefer the native registration when present.
-    var _rows = variable_global_get("__DB_ITEM");
-    for (var _i = 0; _i < array_length(_rows); _i++) {
-        var _row = _rows[_i];
-        if (!is_array(_row) || _row[1] != _key) continue;
-        ds_map_add(_dictionary, _key, _i);
-        return;
-    }
-}
-
-// In 0.4.1.0 a locale reload drops custom item keys, but leaves their rows.
-// Add only missing Point Shop keys using the current row positions, never old IDs.
+// A language reload can drop both custom keys while retaining the item rows.
+// Scan the appended items once and leave any surviving registration untouched.
 function PointShop_RepairCoinLookups() {
     var _dictionary = variable_global_get("__DICTIONARY_DB_ITEM__");
     if (is_undefined(_dictionary)) return;
-    PointShop_RestoreCoinKey(_dictionary, "PointShop@point_coin");
-    PointShop_RestoreCoinKey(_dictionary, "PointShop@island_notice_placeholder");
+    var _coin = "PointShop@point_coin", _notice = "PointShop@island_notice_placeholder";
+    var _needCoin = !ds_map_exists(_dictionary, _coin), _needNotice = !ds_map_exists(_dictionary, _notice);
+    if (!_needCoin && !_needNotice) return;
+    var _rows = variable_global_get("__DB_ITEM");
+    for (var _i = array_length(_rows) - 1; _i >= 0; _i--) {
+        var _row = _rows[_i];
+        if (!is_array(_row)) continue;
+        if (_needCoin && _row[1] == _coin) {
+            ds_map_add(_dictionary, _coin, _i);
+            _needCoin = false;
+        } else if (_needNotice && _row[1] == _notice) {
+            ds_map_add(_dictionary, _notice, _i);
+            _needNotice = false;
+        }
+        if (!_needCoin && !_needNotice) return;
+    }
 }
 
 OnModUpdate(function() { PointShop_RepairCoinLookups(); });
