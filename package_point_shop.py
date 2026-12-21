@@ -5,7 +5,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 RUNTIME_PARTS = (
     "siranlib.gml", "wallet.gml", "coin_lookup_compat.gml", "coins.gml", "settings.gml", "coin_art.gml", "progression.gml",
-    "exchange.gml", "catalog.gml", "pinyin_data.gml", "pinyin.gml", "shop_ui.gml",
+    "exchange.gml", "native_sources.gml", "catalog_scan.gml", "catalog_discovery.gml", "catalog_habitats.gml", "catalog_startup.gml", "catalog.gml", "pinyin_data.gml", "pinyin.gml", "shop_ui.gml",
     "shop_draw.gml", "inventory_panel.gml",
 )
 

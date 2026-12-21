@@ -14,9 +14,9 @@ OnModLoad(function() {
         pickupText: method(undefined, asset_get_index("fx_item_get")),
         pickupObject: asset_get_index("objFXItemNotification"), notice: noone, noticeArea: "",
         dropRegion: undefined, dropIsland: "", dropPlayer: noone,
-        coinNameLocale: undefined, islandLabels: PointShop_CatalogIslandLabels(),
-        walletRoutes: PointShop_WalletRoutes(), routedAccount: undefined,
-        catalogWorld: undefined, catalogIsland: ""});
+        coinNameLocale: undefined, islandLabels: [],
+        walletRoutes: [], routedAccount: undefined,
+        catalogWorld: undefined, catalogIsland: "", typeKeys: [], scan: undefined, catalog: undefined});
 });
 
 function PointShop_ShowIslandPickup(_s, _player, _area, _amount) {

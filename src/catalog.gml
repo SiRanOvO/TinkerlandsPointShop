@@ -5,7 +5,7 @@ function PointShop_RegisterCatalogIsland(_account = PointShop_Account(true)) {
     var _record = PointShop_IslandTypeRecord(_account, _key, WORLD.islandID);
     // Legacy balances without visit metadata are preserved until that island is loaded.
     PointShop_MergeIslandBalance(_account, WORLD.name, PointShop_AreaKey());
-    if (_changed && array_get_index(PointShop_CatalogIslands(), WORLD.islandID) >= 0)
+    if (_changed && array_get_index(variable_global_get("__PointShopCoins").catalog.islands, WORLD.islandID) >= 0)
         PointShop_InvalidatePanelCatalog();
     return _record;
 }
@@ -23,10 +23,10 @@ function PointShop_CatalogRows() {
     var _account = PointShop_Account(false), _out = [];
     var _visited = _account.catalogTypes;
     var _items = variable_global_get("__DB_ITEM"), _ids = undefined;
-    var _slots = PointShop_CatalogSlots(), _groups = PointShop_ListingGroups();
-    var _stock = PointShop_CatalogStock(), _coinAreas = {}, _scale = PointShop_ReadScale();
-    var _listings = array_create(array_length(_stock), undefined);
-    var _islands = PointShop_CatalogIslands(), _branches = [];
+    var _catalog = variable_global_get("__PointShopCoins").catalog;
+    var _stock = _catalog.offers, _coinAreas = {}, _scale = PointShop_ReadScale();
+    var _listings = array_create(_catalog.groups, undefined);
+    var _islands = _catalog.islands, _branches = [];
     for (var _i = 0; _i < array_length(_islands); _i++) {
         var _island = _islands[_i], _area = PointShop_IslandTypeKey(_island);
         var _record = variable_struct_get(_visited, _area);
@@ -38,7 +38,7 @@ function PointShop_CatalogRows() {
         var _spec = _stock[_i], _branch = _branches[_spec.island];
         var _area = _branch.area;
         // The game or another mod may move an item. Resolve by key once per rebuild on a mismatch.
-        var _id = _slots[_i], _row = _id < array_length(_items) ? _items[_id] : undefined;
+        var _id = _spec.slot, _row = _id < array_length(_items) ? _items[_id] : undefined;
         if (!is_array(_row) || _row[0] != _id || _row[1] != _spec.item) {
             if (is_undefined(_ids)) _ids = PointShop_ItemIndex(_items);
             _id = variable_struct_get(_ids, _spec.item);
@@ -47,16 +47,18 @@ function PointShop_CatalogRows() {
         if (!is_undefined(_spec.recipe)) {
             var _recipe = PointShop_RecipeRow(_spec.recipe);
             if (is_undefined(_recipe) || _recipe[1] != _spec.recipeKey) continue;
-            variable_struct_remove(_spec, "recipeKey");
         }
-        // CatalogStock creates fresh records for this rebuild. Reuse each validated record as its offer.
-        var _offer = _spec;
-        _offer.area = _area;
-        _offer.branchKey = _branch.key;
-        _offer.item = _id;
-        if (_scale != @DEFAULT_PRICE_SCALE@) _offer.price = PointShop_ScaledPrice(_offer.price, _scale);
+        // Never share UI prices, wallet bindings or alternate arrays across openings.
+        var _offer = {item:_id, recipe:_spec.recipe, area:_area, branchKey:_branch.key,
+            island:_spec.island, region:_spec.region, areaName:_spec.areaName, quantity:_spec.quantity,
+            price:_scale == @DEFAULT_PRICE_SCALE@ ? _spec.price : PointShop_ScaledPrice(_spec.price, _scale),
+            gate:_spec.gate, lockLabel:_spec.lockLabel};
+        if (!is_undefined(_spec.gate)) {
+            _offer.drawGate = _spec.drawGate;
+            if (variable_struct_exists(_spec, "bossName")) _offer.bossName = _spec.bossName;
+        }
         // Only the first available source sets the position of a multi-source listing.
-        var _group = _groups[_i], _first = _listings[_group];
+        var _group = _spec.group, _first = _listings[_group];
         if (is_undefined(_first)) {
             _listings[_group] = _offer;
             array_push(_out, _offer);
@@ -98,6 +100,11 @@ function PointShop_TransferLot() { return variable_global_get("__PointShopCoins"
 
 OnModUpdate(function() {
     var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
+    if (is_undefined(_s.catalog)) {
+        PointShop_UpdateStock(_s, instance_exists(_p) && MINIMAP.initialized);
+        if (is_undefined(_s.catalog)) return;
+    }
+    if (array_length(_s.catalog.nativeLabels)) PointShop_RefreshNativeLabels(_s);
     if (!instance_exists(_p) || _p.isDead || !MINIMAP.initialized || _s.online() || _p.netRegion != WORLD.currentRegion) return;
     var _account = PointShop_Account(true);
     if (_s.catalogWorld == _account && _s.catalogIsland == WORLD.name) return;

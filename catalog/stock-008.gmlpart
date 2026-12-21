@@ -1,0 +1,17 @@
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "life_fish", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 360},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "mana_fish", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 300},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "reindeer_antlers", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 380},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_bottled_fairy_blue", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_magic_sword", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_mana_charm", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_mana_magnet", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_mana_plunger", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_mana_shield", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_rosary", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accesory_warrior_prophecy", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 280},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accessory_xmas_stocking", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 180},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "xmas_ornaments", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 140},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accessory_ice_skates", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 180},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accessory_naughty_list", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 180},
+{recipe: undefined, gate: undefined, lockLabel: ["", ""], item: "accessory_xmas_tree_star", island: 39, region: 0, areaName: ["Xmas Island", "圣诞岛"], quantity: 1, price: 180}
+]; }

@@ -152,6 +152,7 @@ function PointShop_DrawShop(_guiX, _guiY) {
         if (_i == 0) _tabScale = _ui.textScale(1.08);
         var _name = _branch.name[_chinese ? 1 : 0], _tabLabel = variable_struct_get(_ui.branchLabels, _name);
         if (is_undefined(_tabLabel) || _tabLabel.scale != _tabScale) {
+            if (_chinese) PointShop_EnsureGlyphs(_name, variable_global_get("__FONTS"));
             var _nameWidth = PointShop_ShopTextWidth(_ui, _name);
             var _nameScale = max(0.93, PointShop_FitTextScale(_ui, _name, 89, 1.08, _nameWidth));
             _tabLabel = {text: PointShop_ShopFit(_name, 89, _nameScale, _nameWidth), size: _nameScale, scale: _tabScale};
@@ -230,7 +231,14 @@ function PointShop_DrawShop(_guiX, _guiY) {
         _unlocked = PointShop_GateMet(_offer.gate, _account);
     }
     var _detail = _focus == _selectedCell ? PointShop_ShopStatus(_ui) : "";
-    if (!_unlocked) _detail = PointShop_ShopLabel(_offer.lockLabel);
+    if (!_unlocked && variable_struct_exists(_offer, "bossName")) {
+        var _boss = variable_global_get("__DB_MOB")[_offer.bossName];
+        _detail = PointShop_Text("Defeat ", "击败") + _boss[variable_global_get("__STR_E_MOB_DATA").name];
+        if (_chinese && !variable_struct_exists(_ui.fontLabels, _detail)) {
+            PointShop_EnsureGlyphs(_detail, variable_global_get("__FONTS"));
+            variable_struct_set(_ui.fontLabels, _detail, true);
+        }
+    } else if (!_unlocked) _detail = PointShop_ShopLabel(_offer.lockLabel);
     else if (is_undefined(_offer.area)) _detail = PointShop_Text("Visit this island first", "先到达该岛屿");
     if (_detail != "") {
         var _detailWidth = PointShop_ShopTextWidth(_ui, _detail, "detail");

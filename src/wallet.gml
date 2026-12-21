@@ -72,7 +72,11 @@ function PointShop_Account(_create) {
     return _account;
 }
 
-function PointShop_IslandTypeKey(_type) { return "type:" + string(_type); }
+function PointShop_IslandTypeKey(_type) {
+    var _keys = variable_global_get("__PointShopCoins").typeKeys;
+    if (_type >= 0 && _type < array_length(_keys) && !is_undefined(_keys[_type])) return _keys[_type];
+    return "type:" + string(_type);
+}
 
 function PointShop_WalletIsland(_island) {
     var _routes = variable_global_get("__PointShopCoins").walletRoutes;

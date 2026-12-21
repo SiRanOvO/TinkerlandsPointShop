@@ -25,7 +25,7 @@ function PointShop_WriteEconomyOption(_id, _section, _key, _value) {
     }
 }
 
-// catalog_prices.offer_price always starts with integer base prices.
+// Authored and live quotes both start with integer base prices.
 // The filtered shelf shares the original offers, including their alternate routes.
 function PointShop_RescaleOffers(_branches, _old, _new) {
     for (var _i = 0; _i < array_length(_branches); _i++) {

@@ -281,7 +281,7 @@ OnModLoad(function() {
 
 OnModUpdate(function() {
     var _ui = PointShop_ShopState(), _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
-    if (!instance_exists(_p) || _p.isDead || !MINIMAP.initialized || _s.online() || _p.netRegion != WORLD.currentRegion) {
+    if (is_undefined(_s.catalog) || !instance_exists(_p) || _p.isDead || !MINIMAP.initialized || _s.online() || _p.netRegion != WORLD.currentRegion) {
         PointShop_EndShopSearch(_ui);
         _ui.open = false; _ui.closing = false; _ui.panel = false; _ui.pendingBranch = undefined; _ui.panelDrag = undefined;
         _ui.ownsLeft = false; _ui.ownsRight = false;
