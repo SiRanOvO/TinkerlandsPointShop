@@ -181,7 +181,7 @@ function PointShop_DrawShop(_guiX, _guiY) {
     var _focus = _hit >= 0 ? _hit : _selectedCell;
     var _items = variable_global_get("__DB_ITEM"), _badge = _ui.blueprintBadge;
     var _itemSide = 23 * _g.z, _coinSide = 15 * _g.z;
-    // Effects and site access can change while the shop is open. Discard results after this draw.
+    // Share each boss check for one draw, including when a fight ends with the shop open.
     var _checks = {}, _rows = _ui.rows, _first = _ui.offset, _cells = _g.cells;
     for (var _i = 0; _i < _visibleCards; _i++) {
         var _entry = _rows[_i + _first], _cell = _cells[_i];
@@ -192,7 +192,7 @@ function PointShop_DrawShop(_guiX, _guiY) {
             var _key = _entry.drawGate;
             _ready = variable_struct_get(_checks, _key);
             if (is_undefined(_ready)) {
-                _ready = PointShop_GateMet(_entry.gate, _entry.area, _account);
+                _ready = PointShop_GateMet(_entry.gate, _account);
                 variable_struct_set(_checks, _key, _ready);
             }
         }
@@ -227,11 +227,10 @@ function PointShop_DrawShop(_guiX, _guiY) {
     // The selection may be scrolled off the rack. Otherwise use the quote already drawn above.
     if (is_undefined(_offer)) {
         _offer = PointShop_ShopQuote(_ui.rows[_ui.selected], _account);
-        _unlocked = PointShop_GateMet(_offer.gate, _offer.area, _account);
+        _unlocked = PointShop_GateMet(_offer.gate, _account);
     }
     var _detail = _focus == _selectedCell ? PointShop_ShopStatus(_ui) : "";
-    if (!_unlocked) _detail = PointShop_ShopLabel(PointShop_SiteAccessMet(_offer.gate, _offer.area, _account)
-        ? _offer.lockLabel : _offer.gate.accessLabel);
+    if (!_unlocked) _detail = PointShop_ShopLabel(_offer.lockLabel);
     else if (is_undefined(_offer.area)) _detail = PointShop_Text("Visit this island first", "先到达该岛屿");
     if (_detail != "") {
         var _detailWidth = PointShop_ShopTextWidth(_ui, _detail, "detail");

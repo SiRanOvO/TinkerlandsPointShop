@@ -42,7 +42,7 @@ function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _
     if (!instance_exists(_p) || _p.isDead || _s.online() || !MINIMAP.initialized
         || _p.netRegion != WORLD.currentRegion) return {status: "unavailable", bag: 0, ground: 0};
     var _account = PointShop_Account(false);
-    if (!PointShop_GateMet(_gate, _area, _account)) return {status: "locked", bag: 0, ground: 0};
+    if (!PointShop_GateMet(_gate, _account)) return {status: "locked", bag: 0, ground: 0};
     var _balance = PointShop_Balance(_area, _account);
     if (_balance < _cost) return {status: "insufficient_points", bag: 0, ground: 0};
 

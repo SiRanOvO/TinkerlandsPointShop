@@ -9,7 +9,6 @@ OnModLoad(function() {
     ini_close();
     global.PointShopDrops = [];
     variable_global_set("__PointShopCoins", {online: method(undefined, asset_get_index("net_is_connected")),
-        hasBuff: method(undefined, asset_get_index("entity_buff_ongoing")),
         normal: _normal, elite: _elite, boss: _boss, transferLot: [_transferQuantity, _transferCost],
         priceScale: _priceScale, settingsAttempted: false,
         pickupText: method(undefined, asset_get_index("fx_item_get")),

@@ -54,8 +54,7 @@ function PointShop_RevealInventoryPanel(_ui, _account) {
     // Branches describe the whole account. A revisit can change the HUD destination.
     var _sameCatalog = _ui.panelAccount == _account && _ui.panelLocale == variable_global_get("__LANG_ENUM");
     if (_sameCatalog) {
-        // World regions may finish loading without changing the island name.
-        // Registration invalidates the existing projection only for new regions.
+        // Invalidate the preview the first time this island is visited.
         PointShop_RegisterCatalogIsland(_account);
         _sameCatalog = _ui.panelAccount == _account;
     }
