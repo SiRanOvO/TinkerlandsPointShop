@@ -1,70 +1,89 @@
 function PointShop_FinishScan(_w) {
-    var _selected = [], _islands = [], _groups = array_length(_w.base);
-    for (var _i = 0; _i < _groups; _i++) {
-        if (!_w.active[_i]) continue;
-        var _spec = _w.base[_i];
-        if (array_get_index(_islands, _spec.island) < 0) array_push(_islands, _spec.island);
-        array_push(_selected, _spec);
+    // Compact approved rows in place, retaining their order even when a source vanished.
+    var _selected = _w.base, _count = array_length(_selected), _keep = 0, _islands = [];
+    for (var _i = 0; _i < _count; _i++) {
+        var _spec = _selected[_i];
+        // Only successful live source matches assign a slot.
+        if (!variable_struct_exists(_spec, "slot")) continue;
+        _spec.island = _w.actual[_spec.island];
+        // The builder orders approved quotes by island.
+        if (_keep == 0 || _selected[_keep - 1].island != _spec.island) array_push(_islands, _spec.island);
+        if (_keep != _i) _selected[_keep] = _spec;
+        _keep++;
     }
+    if (_keep < _count) array_delete(_selected, _keep, _count - _keep);
     for (var _id = 0; _id < array_length(_w.islands); _id++) {
         var _island = _w.islands[_id];
         if (is_undefined(_island) || !array_length(_island.additional)) continue;
         if (array_get_index(_islands, _id) < 0) array_push(_islands, _id);
-        _selected = array_concat(_selected, _island.additional);
+        array_copy(_selected, array_length(_selected), _island.additional, 0, array_length(_island.additional));
     }
     return {offers:_selected, islands:_islands, groups:_w.groupCount, nativeLabels:_w.nativeLabels};
 }
 
-// -1 preps approved quotes. 0..2 mark workstation, cooking and cube outputs.
-// 3..6 join sources, habitats and NPCs. 7+ resolves remaining checklist entries.
+// Process each source after its prerequisites. Yield after one native source
+// or a batch of recipe rows, leaving the frame budget to UpdateStock.
 function PointShop_ScanStep(_w) {
-    if (_w.stage == -1) { PointShop_PrepareOffers(_w); return false; }
-    if (_w.stage < 3) {
-        var _cube = _w.stage == 2;
-        var _db = _w.stage == 0 ? _w.tables.RECIPE : _w.tables.COOK;
-        var _rows = _cube ? variable_global_get("__CUBE_RECIPES") : _db.rows;
-        var _end = min(_w.cursor + 64, array_length(_rows));
-        for (var _i = _w.cursor; _i < _end; _i++) {
-            var _r = _rows[_i];
-            if (!is_array(_r)) continue;
-            if (_cube) {
-                if (array_length(_r) == 4 && is_array(_r[3])) PointShop_MarkCraft(_w, _r[3][0]);
-            } else {
-                var _product = _r[_db.fields.product];
-                PointShop_MarkCraft(_w, _product);
-                if (_w.stage == 0 && is_numeric(_product) && _r[_db.fields.unlockable] == false
-                    && is_array(_r[_db.fields.recipe])) _w.lockedRecipe[_product] = true;
-            }
-        }
-        _w.cursor = _end;
-        if (_end == array_length(_rows)) { _w.stage++; _w.cursor = 0; }
-        return false;
-    }
-    if (_w.stage == 3) {
-        PointShop_ApplySource(_w, _w.rules[_w.cursor]);
-        if (++_w.cursor == array_length(_w.rules)) { _w.stage++; _w.cursor = 0; }
-        return false;
-    }
-    if (_w.stage == 4) {
-        PointShop_LoadSite(_w, _w.sites[_w.cursor]);
-        if (++_w.cursor == array_length(_w.sites)) { _w.stage++; _w.cursor = 0; }
-        return false;
-    }
-    if (_w.stage == 5) {
-        PointShop_CommunityRewards(_w, _w.tables.NPC.rows[_w.cursor]);
-        if (++_w.cursor == array_length(_w.tables.NPC.rows)) { _w.stage++; _w.cursor = 0; }
-        return false;
-    }
-    if (_w.stage == 6) {
-        if (_w.cursor < array_length(_w.extra)) {
-            PointShop_ApplySource(_w, _w.extra[_w.cursor++]);
+    var _rows, _next;
+    switch (_w.stage) {
+        case "RECIPE":
+        case "COOK":
+        case "CUBE":
+            PointShop_ScanCrafts(_w);
             return false;
-        }
-        PointShop_Unmatched(_w);
-        _w.stage++; _w.cursor = 0;
-        return !_w.missing;
+        case "stock":
+            _w.base = PointShop_CatalogStock();
+            _w.stage = "approved";
+            return false;
+        case "approved":  _rows = _w.rules; _next = "habitats"; break;
+        case "habitats":  _rows = _w.sites; _next = "residents"; break;
+        case "residents": _rows = _w.tables.NPC.rows; _next = "extra"; break;
+        case "extra":     _rows = _w.extra; _next = "checklist"; break;
+        case "checklist": return PointShop_MatchChecklist(_w);
     }
-    return PointShop_MatchChecklist(_w);
+    if (_w.cursor < array_length(_rows)) {
+        var _row = _rows[_w.cursor++];
+        if (_w.stage == "habitats") PointShop_LoadSite(_w, _row);
+        else if (_w.stage == "residents") PointShop_CommunityRewards(_w, _row);
+        else PointShop_ApplySource(_w, _row);
+        return false;
+    }
+    _w.stage = _next;
+    _w.cursor = 0;
+    if (_next != "checklist") return false;
+    PointShop_Unmatched(_w);
+    return !_w.missing;
+}
+
+// These tables contain over a thousand mostly numeric outputs. Resolve
+// string keys only for mods that supply them, using the current dictionary.
+function PointShop_ScanCrafts(_w) {
+    var _cube = _w.stage == "CUBE", _workstation = _w.stage == "RECIPE";
+    var _db = _cube ? undefined : variable_struct_get(_w.tables, _w.stage);
+    var _rows = _cube ? variable_global_get("__CUBE_RECIPES") : _db.rows;
+    var _fields = _cube ? undefined : _db.fields;
+    var _craft = _w.craft, _limit = array_length(_craft);
+    var _end = min(_w.cursor + 64, array_length(_rows));
+    for (var _i = _w.cursor; _i < _end; _i++) {
+        var _r = _rows[_i];
+        if (!is_array(_r)) continue;
+        if (_cube && (array_length(_r) != 4 || !is_array(_r[3]))) continue;
+        var _product = _cube ? _r[3][0] : _r[_fields.product];
+        if (is_string(_product)) {
+            var _id = ds_map_find_value(variable_global_get("__DICTIONARY_DB_ITEM__"), _product);
+            var _item = PointShop_NativeRow(_w.tables.ITEM.rows, _id);
+            if (!is_undefined(_item) && _item[1] == _product) _craft[_id] = true;
+            continue;
+        }
+        if (!is_numeric(_product) || _product <= 0 || _product >= _limit) continue;
+        _craft[_product] = true;
+        if (_workstation && _r[_fields.unlockable] == false && is_array(_r[_fields.recipe]))
+            _w.lockedRecipe[_product] = true;
+    }
+    _w.cursor = _end;
+    if (_end < array_length(_rows)) return;
+    _w.stage = _cube ? "stock" : _workstation ? "COOK" : "CUBE";
+    _w.cursor = 0;
 }
 
 // The cube is empty during OnModLoad. Start after its first initialization,

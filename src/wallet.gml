@@ -24,11 +24,28 @@ function PointShop_Account(_create) {
     }
     if (is_undefined(_world)) return undefined;
     var _account = variable_struct_get(_accounts, _world);
-    if (is_undefined(_account) && _create) {
+    if (is_undefined(_account)) {
+        if (!_create) return undefined;
         _account = {balances: {}, islandWallet: true, catalogTypes: {}};
         variable_struct_set(_accounts, _world, _account);
     }
-    if (!is_undefined(_account) && !variable_struct_exists(_account, "islandWallet")) {
+    var _s = variable_global_get("__PointShopCoins");
+    if (!variable_struct_exists(_account, "islandWallet") || !variable_struct_exists(_account, "catalogTypes"))
+        PointShop_MigrateWallet(_account);
+    if (_s.routedAccount != _account) {
+        var _routes = _s.walletRoutes;
+        for (var _island = 0; _island < array_length(_routes); _island++) {
+            var _target = _routes[_island];
+            if (!is_undefined(_target)) PointShop_MergeIslandBalance(_account,
+                PointShop_IslandTypeKey(_island), PointShop_IslandTypeKey(_target));
+        }
+        _s.routedAccount = _account;
+    }
+    return _account;
+}
+
+function PointShop_MigrateWallet(_account) {
+    if (!variable_struct_exists(_account, "islandWallet")) {
         // The internal v1 prototype stored each native island under island#region.
         // Migrate this character/world only; leave its clears and visits in place.
         var _old = _account.balances, _merged = {}, _keys = variable_struct_get_names(_old);
@@ -41,7 +58,7 @@ function PointShop_Account(_create) {
         _account.balances = _merged;
         _account.islandWallet = true;
     }
-    if (!is_undefined(_account) && !variable_struct_exists(_account, "catalogTypes")) {
+    if (!variable_struct_exists(_account, "catalogTypes")) {
         _account.catalogTypes = {};
         var _oldIslands = variable_struct_get(_account, "catalogIslands") ?? {};
         var _keys = variable_struct_get_names(_oldIslands);
@@ -57,19 +74,6 @@ function PointShop_Account(_create) {
             PointShop_MergeIslandBalance(_account, _key, _type);
         }
     }
-    if (!is_undefined(_account)) {
-        var _s = variable_global_get("__PointShopCoins");
-        if (_s.routedAccount != _account) {
-            var _routes = _s.walletRoutes;
-            for (var _island = 0; _island < array_length(_routes); _island++) {
-                var _target = _routes[_island];
-                if (!is_undefined(_target)) PointShop_MergeIslandBalance(_account,
-                    PointShop_IslandTypeKey(_island), PointShop_IslandTypeKey(_target));
-            }
-            _s.routedAccount = _account;
-        }
-    }
-    return _account;
 }
 
 function PointShop_IslandTypeKey(_type) {

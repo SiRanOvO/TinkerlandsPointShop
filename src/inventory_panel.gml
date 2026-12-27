@@ -39,33 +39,18 @@ function PointShop_PanelBranch(_ui) {
     return _fallback;
 }
 
-function PointShop_RefreshInventoryPanel(_ui) {
-    _ui.query = ""; _ui.searchRelease = false;
-    var _account = PointShop_Account(true);
-    PointShop_RegisterCatalogIsland(_account);
-    PointShop_SetOffers(PointShop_CatalogRows());
+function PointShop_RefreshInventoryPanel(_ui, _account = undefined) {
+    if (is_undefined(_account)) {
+        _account = PointShop_Account(true);
+        PointShop_RegisterCatalogIsland(_account);
+    }
+    _ui.query = "";
+    _ui.searchRelease = false;
+    PointShop_SetOffers(PointShop_CatalogRows(_account));
     _ui.panelBranch = PointShop_PanelBranch(_ui);
     _ui.panelAccount = _account;
     _ui.panelIsland = WORLD.name;
     _ui.panelLocale = variable_global_get("__LANG_ENUM");
-}
-
-function PointShop_RevealInventoryPanel(_ui, _account) {
-    // Branches describe the whole account. A revisit can change the HUD destination.
-    var _sameCatalog = _ui.panelAccount == _account && _ui.panelLocale == variable_global_get("__LANG_ENUM");
-    if (_sameCatalog) {
-        // Invalidate the preview the first time this island is visited.
-        PointShop_RegisterCatalogIsland(_account);
-        _sameCatalog = _ui.panelAccount == _account;
-    }
-    if (!_sameCatalog) PointShop_RefreshInventoryPanel(_ui);
-    else {
-        _ui.query = ""; _ui.searchRelease = false; _ui.menuOffset = 0;
-        if (array_length(_ui.branches) > 0) PointShop_SelectBranch(_ui, _ui.branch);
-        _ui.panelBranch = PointShop_PanelBranch(_ui);
-        _ui.panelIsland = WORLD.name;
-    }
-    _ui.panel = true;
 }
 
 function PointShop_StepInventory(_ui, _pressed, _leftActive, _rightPressed, _rightDown, _rightReleased) {
@@ -88,9 +73,18 @@ function PointShop_StepInventory(_ui, _pressed, _leftActive, _rightPressed, _rig
         _ui.panel = false;
         return;
     }
-    var _account = PointShop_Account(true);
-    if (!_ui.panel || _ui.panelAccount != _account || _ui.panelIsland != WORLD.name
-        || _ui.panelLocale != variable_global_get("__LANG_ENUM")) PointShop_RevealInventoryPanel(_ui, _account);
+    // The catalog update has already registered this visit, including any
+    // first visit that invalidates a preview. Reuse rows on simple returns.
+    var _s = variable_global_get("__PointShopCoins");
+    if (_ui.panelAccount != _s.activeAccount || _ui.panelLocale != variable_global_get("__LANG_ENUM")) {
+        PointShop_RefreshInventoryPanel(_ui, _s.activeAccount);
+    } else if (!_ui.panel || _ui.panelIsland != WORLD.name) {
+        _ui.query = ""; _ui.searchRelease = false; _ui.menuOffset = 0;
+        if (array_length(_ui.branches) > 0) PointShop_SelectBranch(_ui, _ui.branch);
+        _ui.panelBranch = PointShop_PanelBranch(_ui);
+        _ui.panelIsland = WORLD.name;
+    }
+    _ui.panel = true;
     PointShop_RaiseShopLayer();
     var _getPicked = _ui.pickedItem, _picked = _getPicked();
     if (!window_has_focus() || instance_exists(objGUITextInput) || !is_undefined(_picked)) {
@@ -152,7 +146,7 @@ function PointShop_DrawInventoryPanel(_ui, _guiX, _guiY) {
     draw_set_alpha(1);
     PointShop_ShopSprite(_g, _branch.icon, 10, _mid, 11, _hover ? 1 : 0.84);
     var _fonts = variable_global_get("__FONTS"), _label = _ui.panelMetrics;
-    var _locale = variable_global_get("__LANG_ENUM"), _value = PointShop_Balance(_branch.wallet, PointShop_Account(false));
+    var _locale = variable_global_get("__LANG_ENUM"), _value = PointShop_Balance(_branch.wallet, _ui.panelAccount);
     if (!is_struct(_label) || _label.value != _value || _label.locale != _locale
         || _label.font != _fonts.normal || _label.name != _fonts.normalString) {
         var _number = string(_value);

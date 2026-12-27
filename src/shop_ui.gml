@@ -49,6 +49,7 @@ function PointShop_SetOffers(_rows) {
     }
     if (array_length(_ui.branches) == 0) {
         _ui.rows = [];
+        _ui.otherShops = undefined;
         _ui.branchKey = "";
         return;
     }
@@ -75,92 +76,33 @@ function PointShop_SelectBranch(_ui, _index) {
     _ui.menuOffset = clamp(_ui.menuOffset, max(0, _index - 5), _index);
 }
 
-function PointShop_FilterShop(_ui) {
-    var _branch = _ui.branches[_ui.branch], _query = string_lower(string_trim(_ui.query));
-    if (_query == "") _ui.rows = _branch.rows;
-    else {
-        var _matches = [], _pinyinQuery = "", _data = undefined;
-        var _items = variable_global_get("__DB_ITEM"), _names = _ui.pinyinNames;
-        if (PointShop_Chinese() && string_byte_length(_query) == string_length(_query))
-            _pinyinQuery = string_replace_all(_query, " ", "");
-        for (var _i = 0; _i < array_length(_branch.rows); _i++) {
-            var _offer = _branch.rows[_i];
-            // Match what the player sees, including localized blueprint and mob names.
-            var _name;
-            if (_offer.item == "PointShop@point_coin" || !is_undefined(_offer.recipe)) {
-                _name = PointShop_ShopItemName(_offer);
-            } else {
-                _name = _items[_offer.item][2];
-                if (string_pos("{$refMob}", _name) != 0) _name = PointShop_ShopItemName(_offer);
-            }
-            if (string_pos(_query, string_lower(_name)) > 0) {
-                array_push(_matches, _offer);
-            } else if (_pinyinQuery != "") {
-                var _pinyin = variable_struct_get(_names, _name);
-                if (is_undefined(_pinyin)) {
-                    if (is_undefined(_data)) _data = PointShop_PinyinData();
-                    _pinyin = PointShop_Pinyin(_name, _data);
-                    variable_struct_set(_names, _name, _pinyin);
-                }
-                if (string_pos(_pinyinQuery, _pinyin) > 0) array_push(_matches, _offer);
-            }
-        }
-        _ui.rows = _matches;
-    }
-    _ui.selected = 0; _ui.offset = 0; _ui.result = "";
-}
-
-function PointShop_SetShopQuery(_ui, _query) {
-    if (_ui.query == _query) return;
-    _ui.query = _query;
-    if (array_length(_ui.branches) > 0) PointShop_FilterShop(_ui);
-}
-
-function PointShop_StartShopSearch(_ui) {
-    // Never replace a native or other mod's active text editor.
-    if (instance_exists(objGUITextInput)) return;
-    create_text_input(_ui.query, function(_data) {
-        var _shop = PointShop_ShopState();
-        PointShop_SetShopQuery(_shop, _data.text);
-        _shop.editor = noone;
-        _shop.searchRelease = true;
-    });
-    var _editor = instance_find(objGUITextInput, 0);
-    if (!instance_exists(_editor)) return;
-    _editor.visible = false;
-    _editor.maxLength = 64;
-    _ui.editor = _editor;
-}
-
-function PointShop_EndShopSearch(_ui) {
-    if (!instance_exists(_ui.editor)) return;
-    PointShop_SetShopQuery(_ui, _ui.editor.text);
-    instance_destroy(_ui.editor);
-    _ui.editor = noone;
-    _ui.searchRelease = true;
-}
-
 function PointShop_ShopLayout() {
     var _width = display_get_gui_width(), _height = display_get_gui_height();
     var _ui = PointShop_ShopState(), _g = _ui.layout;
-    if (is_struct(_g) && _g.width == _width && _g.height == _height) return _g;
+    var _wx = window_get_width(), _wy = window_get_height();
+    if (is_struct(_g) && _g.width == _width && _g.height == _height && _g.wx == _wx && _g.wy == _wy) return _g;
+    var _px = _wx/_width, _py = _wy/_height;
     var _zoom = min(_width / 1140, _height / 630), _gridX = 154, _searchRight = 538;
     // Match the upper play area between the left item list, map and hotbar.
-    _g = {width: _width, height: _height, cells: [], tabs: [],
+    _g = {width: _width, height: _height, wx: _wx, wy: _wy, px: _px, py: _py, cells: [], tabs: [],
         z: _zoom, x: _width * 0.5375 - 294 * _zoom, y: _height * 0.283 - 147 * _zoom, bounds: [0, 0, 588, 294],
         gridX: _gridX, gridY: 56, gridBottom: 240, cardW: 42, cardH: 42, gap: 4, columns: 9, visible: 36,
-        search: [_gridX, 10, _searchRight - _gridX, 25], clearSearch: [_searchRight - 24, 10, 24, 25],
-        close: [549, 10, 26, 25]};
+        findShops: [278, 149, 174, 29],
+        search: [_gridX, 15, _searchRight - _gridX, 24], clearSearch: [_searchRight - 24, 15, 24, 24],
+        close: [547, 14, 24, 26], prepared: false};
+    _g.scale = _zoom * min(_px, _py);
+    _g.pen = max(1, round(_g.scale));
+    _g.side = 2 * floor(_g.cardW * _g.scale / 2) + 1;
+    _g.framePixels = PointShop_PixelRect(_g, 0, 0, _g.bounds[2], _g.bounds[3]);
+    var _button = _g.close;
+    _g.buttonPixels = PointShop_PixelRect(_g, _button[0], _button[1], _button[2], _button[3]);
     for (var _i = 0; _i < 6; _i++) array_push(_g.tabs, PointShop_BranchCard(_g, _i));
     // Derive the drawing rectangles from the same local bounds used for input.
     for (var _i = 0; _i < _g.visible; _i++) {
         var _card = PointShop_ShopCard(_g, _i), _x = _card[0], _y = _card[1];
-        var _right = _x + _card[2], _bottom = _y + _card[3];
-        var _x1 = _g.x + _x * _zoom, _y1 = _g.y + _y * _zoom;
-        var _x2 = _g.x + _right * _zoom, _y2 = _g.y + _bottom * _zoom;
-        array_push(_g.cells, {left: _x1, top: _y1, right: _x2, bottom: _y2,
-            innerLeft: _x1 + _zoom, innerTop: _y1 + _zoom, innerRight: _x2 - _zoom, innerBottom: _y2 - _zoom,
-            cx: _g.x + (_x + _card[2] * 0.5) * _zoom, cy: _g.y + (_y + _card[3] * 0.5) * _zoom});
+        var _cx = _g.x + (_x + _card[2]*0.5) * _zoom, _cy = _g.y + (_y + _card[3]*0.5) * _zoom;
+        var _left = round(_cx*_px - _g.side/2), _top = round(_cy*_py - _g.side/2);
+        array_push(_g.cells, {cx:_cx, cy:_cy, left:_left, top:_top, x0:_left/_px, y0:_top/_py});
     }
     _ui.layout = _g;
     return _g;
@@ -269,22 +211,21 @@ OnModLoad(function() {
         panelX: _x, panelY: _y, panelDrag: undefined, panelAccount: undefined, panelIsland: undefined, panelLocale: -1,
         inventoryOpen: method(undefined, asset_get_index("container_get_open")),
         showInventory: method(undefined, asset_get_index("container_open")),
-        closeInventory: method(undefined, asset_get_index("container_close_all")),
         pickedItem: method(undefined, asset_get_index("container_get_global_picked_item")),
         blueprintBadge: method(undefined, asset_get_index("draw_sprite_ext_blueprint")),
-        shopFrame: asset_get_index("sprGUI9SliceShop"),
-        query: "", editor: noone, searchRelease: false, searchLocale: -1, pinyinNames: {},
+        skin: undefined,
+        query: "", otherShops: undefined, editor: noone, searchRelease: false, searchLocale: -1, pinyinNames: {},
         font: undefined, fontName: "", locale: -1, fontLabels: {},
         measure: method(undefined, asset_get_index("scribble")),
         textScale: method(undefined, asset_get_index("draw_get_text_scale"))});
 });
 
 OnModUpdate(function() {
-    var _ui = PointShop_ShopState(), _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
-    if (is_undefined(_s.catalog) || !instance_exists(_p) || _p.isDead || !MINIMAP.initialized || _s.online() || _p.netRegion != WORLD.currentRegion) {
+    var _ui = PointShop_ShopState(), _s = variable_global_get("__PointShopCoins");
+    if (is_undefined(_s.activeAccount)) {
         PointShop_EndShopSearch(_ui);
         _ui.open = false; _ui.closing = false; _ui.panel = false; _ui.pendingBranch = undefined; _ui.panelDrag = undefined;
-        _ui.ownsLeft = false; _ui.ownsRight = false;
+        _ui.ownsLeft = false; _ui.ownsRight = false; _ui.otherShops = undefined;
         return;
     }
     var _pressed = mouse_check_button_pressed(mb_left), _right = mouse_check_button_pressed(mb_right);
@@ -311,6 +252,15 @@ function PointShop_StepOpenShop(_ui, _g, _x, _y, _left, _leftActive, _right, _ri
     var _returning = keyboard_check(vk_escape) || keyboard_check_released(vk_escape) || _escape;
     if (_returning && (_keysHere || _editing || _ui.closing || _ui.searchRelease))
         variable_global_set("__K_PAUSE_PRESSED", false);
+    var _locale = variable_global_get("__LANG_ENUM");
+    var _looking = !is_undefined(_ui.otherShops);
+    if (_ui.searchLocale != _locale) {
+        _ui.searchLocale = _locale;
+        if (_ui.query != "" && array_length(_ui.branches) > 0) PointShop_FilterShop(_ui);
+        if (_looking) return;
+    }
+    var _scanning = _looking && _ui.otherShops.branch < array_length(_ui.branches);
+    if (_scanning) PointShop_ScanShops(_ui, _ui.otherShops);
     if (_ui.searchRelease) {
         if (!_ui.ownsLeft && !_ui.ownsRight && !_returning && !keyboard_check(vk_enter)
             && !keyboard_check_released(vk_enter)) _ui.searchRelease = false;
@@ -320,22 +270,18 @@ function PointShop_StepOpenShop(_ui, _g, _x, _y, _left, _leftActive, _right, _ri
     if (_ui.closing) {
         PointShop_EndShopSearch(_ui);
         if (!_ui.ownsLeft && !_ui.ownsRight && !_returning) {
-            _ui.open = false; _ui.closing = false;
+            _ui.open = false; _ui.closing = false; _ui.otherShops = undefined;
         }
         return;
     }
     var _pressed = _inside && _left;
-    var _locale = variable_global_get("__LANG_ENUM");
-    if (_ui.searchLocale != _locale) {
-        _ui.searchLocale = _locale;
-        if (_ui.query != "" && array_length(_ui.branches) > 0) PointShop_FilterShop(_ui);
-    }
     if (_pressed && PointShop_ShopHit(_x, _y, _g.close)) { _ui.closing = true; return; }
     if (_pressed && _ui.query != "" && PointShop_ShopHit(_x, _y, _g.clearSearch)) {
         PointShop_EndShopSearch(_ui);
         PointShop_SetShopQuery(_ui, "");
         return;
     }
+    if (_pressed && array_length(_ui.rows) == 0 && PointShop_FindShops(_ui, _g, _x, _y)) return;
     if (_editing) {
         PointShop_SetShopQuery(_ui, _ui.editor.text);
         // Native Enter confirms the editor or an IME candidate, never a purchase.
@@ -345,7 +291,11 @@ function PointShop_StepOpenShop(_ui, _g, _x, _y, _left, _leftActive, _right, _ri
         return;
     }
     if (!_inside) return;
-    if (_pressed && PointShop_ShopHit(_x, _y, _g.search)) { PointShop_StartShopSearch(_ui); return; }
+    if (_pressed && PointShop_ShopHit(_x, _y, _g.search)) {
+        _ui.otherShops = undefined;
+        PointShop_StartShopSearch(_ui);
+        return;
+    }
     var _branches = array_length(_ui.branches);
     if (_branches == 0) return;
     if (_x >= 17 && _x < 147 && _y >= _g.gridY && _y < _g.gridBottom) {
@@ -353,7 +303,7 @@ function PointShop_StepOpenShop(_ui, _g, _x, _y, _left, _leftActive, _right, _ri
         if (_pressed) for (var _i = 0; _i < min(6, _branches - _ui.menuOffset); _i++) {
             if (!PointShop_ShopHit(_x, _y, _g.tabs[_i])) continue;
             var _index = _ui.menuOffset + _i;
-            if (_ui.branch != _index) PointShop_SelectBranch(_ui, _index);
+            if (_ui.branch != _index || _looking) PointShop_SelectBranch(_ui, _index);
             return;
         }
     }
@@ -363,5 +313,7 @@ function PointShop_StepOpenShop(_ui, _g, _x, _y, _left, _leftActive, _right, _ri
         if (_ui.branch != _index) PointShop_SelectBranch(_ui, _index);
         return;
     }
-    PointShop_HandleCards(_ui, _g, _x, _y, _pressed, _wheel);
+    if (_scanning) return;
+    if (_looking) PointShop_HandleResults(_ui, _g, _x, _y, _pressed, _wheel);
+    else PointShop_HandleCards(_ui, _g, _x, _y, _pressed, _wheel);
 }

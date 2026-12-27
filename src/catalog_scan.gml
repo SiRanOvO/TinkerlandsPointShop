@@ -37,8 +37,8 @@ function PointShop_IndexIslands(_w, _s) {
                 variable_struct_set(_members, string(_item), true);
             }
         }
-        _w.islands[_id] = {id:_id, checklist:_list, name:_s.islandLabels[_id],
-                            members:_members, present:{}, reviewed:{}, additions:{}, additional:[]};
+        _w.islands[_id] = {id:_id, checklist:_list, members:_members, present:{},
+                            groups:{}, paths:{}, additional:[]};
     }
     for (var _i = 0; _i < array_length(_routes); _i++) {
         if (is_undefined(_routes[_i]) || is_undefined(_w.actual[_i])) continue;
@@ -46,11 +46,22 @@ function PointShop_IndexIslands(_w, _s) {
     }
 }
 
+// json_parse restores a null recipe as undefined. Replace gate indices once,
+// so every route with the same unlock rule points to one condition.
+function PointShop_CatalogStock() {
+    var _stock = PointShop_CatalogQuotes(), _gates = PointShop_CatalogGates();
+    for (var _i = 0; _i < array_length(_stock); _i++) {
+        var _row = _stock[_i], _gate = variable_struct_get(_row, "gate");
+        _row.gate = is_undefined(_gate) ? undefined : _gates[_gate];
+    }
+    return _stock;
+}
+
 function PointShop_StartScan(_s) {
     var _w = {policy:PointShop_NativePolicy(), tables:{}, rules:PointShop_SourceRules(),
-        base:PointShop_CatalogStock(), groups:PointShop_ListingGroups(), slots:PointShop_CatalogSlots(),
         dbItem:asset_get_index("db_item"), dbRecipe:asset_get_index("db_recipe"), dbPool:asset_get_index("db_item_pool"),
-        references:{}, sources:{}, nativeLabels:[], sites:PointShop_SurveyedSites(), extra:[], queue:{}, omit:{}, cursor:0, stage:-1, duration:0, peak:0, steps:0};
+        sources:{}, nativeLabels:[], sites:PointShop_SurveyedSites(), extra:[], queue:{}, omit:{},
+        cursor:0, stage:"RECIPE", duration:0, peak:0, steps:0};
     var _names = ["ITEM","ISLAND","RECIPE","COOK","LOOT","MOB","ITEM_POOL","FISH","QUEST","NPC","INTERACTABLE","BIOME","MOB_POOL"];
     for (var _i = 0; _i < array_length(_names); _i++) {
         var _name = _names[_i];
@@ -63,40 +74,13 @@ function PointShop_StartScan(_s) {
     _w.listed = array_create(_len, false);
     _w.reward = array_create(_len, false);
     _w.craft = array_create(_len, false);
-    _w.lockedRecipe = array_create(_len,false);
-    _w.groupCount = array_length(_w.base);
-    _w.active = array_create(array_length(_w.base), false);
+    _w.lockedRecipe = array_create(_len, false);
+    _w.groupCount = 0;
     _w.blueprint = PointShop_SourceRow(_w, "ITEM", "recipe_blueprint", _w.policy.blueprint);
     var _omit = PointShop_SurveyExclusions();
-    for (var _i=0;_i<array_length(_omit);_i++) variable_struct_set(_w.omit,_omit[_i][0],_omit[_i][1]);
+    for (var _i = 0; _i < array_length(_omit); _i++) variable_struct_set(_w.omit, _omit[_i][0], _omit[_i][1]);
     PointShop_IndexIslands(_w, _s);
     return _w;
-}
-
-function PointShop_PrepareOffers(_w) {
-    var _end = min(_w.cursor + 64, array_length(_w.base));
-    for (var _i = _w.cursor; _i < _end; _i++) {
-        var _spec = _w.base[_i], _real = _w.actual[_spec.island];
-        if (is_undefined(_real)) { _spec.island = -1; continue; }
-        _spec.island = _real;
-        _spec.group = _w.groups[_i];
-        _spec.slot = _w.slots[_i];
-        var _key = is_undefined(_spec.recipe) ? _spec.item : "blueprint:" + _spec.recipeKey;
-        variable_struct_set(_w.islands[_real].reviewed, _key, _spec.group);
-    }
-    _w.cursor = _end;
-    if (_end == array_length(_w.base)) { _w.stage = 0; _w.cursor = 0; }
-}
-
-function PointShop_MarkCraft(_w, _value) {
-    if (is_string(_value)) {
-        // A coexisting mod can register its own recipe output by string key.
-        var _slot = ds_map_find_value(variable_global_get("__DICTIONARY_DB_ITEM__"), _value);
-        var _r = PointShop_NativeRow(_w.tables.ITEM.rows, _slot);
-        if (is_undefined(_r) || _r[1] != _value) return;
-        _value = _slot;
-    }
-    if (is_numeric(_value) && _value > 0 && _value < array_length(_w.craft)) _w.craft[_value] = true;
 }
 
 function PointShop_CanAdd(_w, _island, _kind, _drop) {
@@ -112,57 +96,70 @@ function PointShop_CanAdd(_w, _island, _kind, _drop) {
     return true;
 }
 
-function PointShop_Remember(_w, _island, _drop, _source, _reference) {
-    var _item = _drop.item, _recipe = _item.recipe;
-    var _isBP = !is_undefined(_recipe);
-    var _spec = {island:_island.id, areaName:_island.name, region:_reference.region, quantity:1,
-        item:_isBP ? "recipe_blueprint" : _item.key, slot:_isBP ? _w.blueprint[0] : _item.product,
-        recipe:_recipe, gate:_reference.gate, lockLabel:_reference.lockLabel,
-        price:PointShop_SourcePrice(_w, _source, _drop)};
-    if (_isBP) _spec.recipeKey = _w.tables.RECIPE.rows[_recipe][1];
-    if (!is_undefined(_spec.gate)) _spec.drawGate = _reference.drawGate;
-    if (variable_struct_exists(_reference, "bossName")) _spec.bossName = _reference.bossName;
-    // Independent routes share a card. A locked Boss offer cannot displace
-    // an open chest, and repeated rolls must not create duplicate cards.
-    var _group = variable_struct_get(_island.additions, _item.key);
+// A card is identified by island and stable item/blueprint key. The native
+// checklist instead asks whether the finished product has any route at all.
+function PointShop_RecordProduct(_w, _island, _item) {
+    var _group = variable_struct_get(_island.groups, _item.key);
     if (is_undefined(_group)) {
-        var _prior = variable_struct_get(_island.reviewed, _item.key);
-        _group = {id:is_undefined(_prior) ? _w.groupCount++ : _prior, paths:{}};
-        variable_struct_set(_island.additions, _item.key, _group);
+        _group = _w.groupCount++;
+        variable_struct_set(_island.groups, _item.key, _group);
+        variable_struct_set(_island.present, string(_item.product), true);
     }
-    var _gate = is_undefined(_spec.gate) ? "open" : _spec.drawGate;
-    var _same = variable_struct_get(_group.paths, _gate);
+    return _group;
+}
+
+function PointShop_Remember(_w, _island, _drop, _source, _reference) {
+    var _item = _drop.item, _group = PointShop_RecordProduct(_w, _island, _item);
+    // Merge repeated discoveries only when the unlock requirement also matches.
+    var _gate = _reference.gate;
+    var _path = string(_group) + ":" + (is_undefined(_gate) ? "open" : _gate.drawGate);
+    var _same = variable_struct_get(_island.paths, _path);
+    var _price = PointShop_SourcePrice(_w, _source, _drop);
     if (!is_undefined(_same)) {
-        _same.price = min(_same.price, _spec.price);
+        _same.price = min(_same.price, _price);
         return;
     }
-    variable_struct_set(_group.paths, _gate, _spec);
-    _spec.group = _group.id;
-    variable_struct_set(_island.present, string(_item.product), true);
+    var _bp = !is_undefined(_item.recipe);
+    var _spec = {island:_island.id, region:_reference.region, group:_group, gate:_gate, price:_price,
+        item:_bp ? "recipe_blueprint" : _item.key, slot:_bp ? _w.blueprint[0] : _item.product,
+        recipe:_item.recipe};
+    if (_bp) _spec.recipeKey = _w.tables.RECIPE.rows[_item.recipe][1];
+    variable_struct_set(_island.paths, _path, _spec);
     array_push(_island.additional, _spec);
 }
 
 function PointShop_ApplySource(_w, _rule) {
     var _table = _rule[0], _key = _rule[1], _kind = _rule[2], _indices = _rule[3];
-    var _ref = array_length(_indices)>0 ? _w.base[_indices[0]] : _rule[6];
-    if (_ref.island < 0) return;
-    var _island = _w.islands[_ref.island], _tag = _table + ":" + _key;
-    variable_struct_set(_w.references, _tag, {kind:_kind, spec:_ref});
-    var _all = variable_struct_get(_w.sources, _tag);
+    // Approved rows keep their original island number until all references
+    // have been processed. Surveyed routes already carry a live number.
+    var _approvedRoute = array_length(_indices) > 0;
+    var _ref = _approvedRoute ? _w.base[_indices[0]] : _rule[6];
+    var _id = _approvedRoute ? _w.actual[_ref.island] : _ref.island;
+    if (is_undefined(_id)) return;
+    var _island = _w.islands[_id], _tag = _table + ":" + _key;
+    // Retain the latest route for the checklist, even if this source vanished.
+    var _source = variable_struct_get(_w.sources, _tag);
+    if (is_undefined(_source)) {
+        _source = {entries:undefined};
+        variable_struct_set(_w.sources, _tag, _source);
+    }
+    _source.kind = _kind;
+    _source.spec = _ref;
+    var _all = _source.entries;
     if (is_undefined(_all)) {
         var _r = PointShop_SourceRow(_w, _table, _key, _rule[5]);
         if (is_undefined(_r)) return;
         if (_table == "MOB" && (_r[_w.tables.MOB.fields.boss] == true) != (_kind == "boss")) return;
         _all = PointShop_ReadSource(_w, _table, _r);
-        variable_struct_set(_w.sources, _tag, _all);
+        _source.entries = _all;
     }
-    var _approved = {};
+    var _approved = _approvedRoute ? {} : undefined;
     for (var _i = 0; _i < array_length(_indices); _i++) {
-        var _id = _indices[_i], _spec = _w.base[_id];
+        var _spec = _w.base[_indices[_i]];
         var _bp = !is_undefined(_spec.recipe);
         var _name = _bp ? "blueprint:" + _spec.recipeKey : _spec.item;
         variable_struct_set(_approved, _name, true);
-        if (_w.active[_id]) continue;
+        if (variable_struct_exists(_spec, "slot")) continue;
         var _entry = variable_struct_get(_all, _name);
         if (is_undefined(_entry)) continue;
         var _product = _entry.item.product;
@@ -175,15 +172,14 @@ function PointShop_ApplySource(_w, _rule) {
             _spec.slot = _product;
         }
         _spec.price = PointShop_SourcePrice(_w, _kind, _entry);
-        _w.active[_id] = true;
-        variable_struct_set(_island.present, string(_product), true);
+        _spec.group = PointShop_RecordProduct(_w, _island, _entry.item);
     }
     if (_kind == "growth_object") return;
     if (_kind == "growth_fishing") _kind = "fishing_treasure";
     var _keys = variable_struct_get_names(_all);
     for (var _j = 0; _j < array_length(_keys); _j++) {
         var _key = _keys[_j];
-        if (variable_struct_exists(_approved, _key) || array_get_index(_rule[4], _key) >= 0) continue;
+        if ((_approvedRoute && variable_struct_exists(_approved, _key)) || array_get_index(_rule[4], _key) >= 0) continue;
         var _drop = variable_struct_get(_all, _key);
         if (PointShop_CanAdd(_w, _island, _kind, _drop))
             PointShop_Remember(_w, _island, _drop, _kind, _ref);

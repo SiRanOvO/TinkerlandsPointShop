@@ -1,3 +1,8 @@
+function PointShop_CanTrade(_s, _p) {
+    return instance_exists(_p) && !_p.isDead && MINIMAP.initialized && !_s.online()
+        && _p.netRegion == WORLD.currentRegion;
+}
+
 function PointShop_IsBlueprint(_item) {
     return is_numeric(_item) && variable_global_get("__DB_ITEM")[_item][1] == "recipe_blueprint";
 }
@@ -33,27 +38,7 @@ function PointShop_DeliverBlueprint(_bag, _p, _baseItem, _recipe) {
     return {status: "ok", bag: 0, ground: 1};
 }
 
-// Internal fulfillment for resolved stock offers; the catalog determines the
-// area, item, amount and price. It must not be fed editable UI values directly.
-function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _recipe = undefined) {
-    if (_quantity <= 0 || _quantity != floor(_quantity) || _cost <= 0 || _cost != floor(_cost)
-        || (_item == "PointShop@point_coin" && _cost <= _quantity)) return {status: "invalid_offer", bag: 0, ground: 0};
-    var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
-    if (!instance_exists(_p) || _p.isDead || _s.online() || !MINIMAP.initialized
-        || _p.netRegion != WORLD.currentRegion) return {status: "unavailable", bag: 0, ground: 0};
-    var _account = PointShop_Account(false);
-    if (!PointShop_GateMet(_gate, _account)) return {status: "locked", bag: 0, ground: 0};
-    var _balance = PointShop_Balance(_area, _account);
-    if (_balance < _cost) return {status: "insufficient_points", bag: 0, ground: 0};
-
-    var _bag = variable_global_get("__INVENTORY");
-    if (PointShop_IsBlueprint(_item)) {
-        if (_quantity != 1 || is_undefined(PointShop_RecipeRow(_recipe))) return {status: "invalid_offer", bag: 0, ground: 0};
-        var _delivered = PointShop_DeliverBlueprint(_bag, _p, _item, _recipe);
-        if (_delivered.status == "ok") variable_struct_set(_account.balances, _area, _balance - _cost);
-        return _delivered;
-    }
-    if (!is_undefined(_recipe)) return {status: "invalid_offer", bag: 0, ground: 0};
+function PointShop_DeliverItem(_bag, _p, _item, _quantity) {
     var _count = method(undefined, asset_get_index("container_count_item"));
     var _add = method(undefined, asset_get_index("container_item_add"));
     var _before = _count(_bag, _item);
@@ -61,6 +46,30 @@ function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _
     var _inserted = _count(_bag, _item) - _before;
     var _remaining = _quantity - _inserted;
     if (_remaining > 0) Item.Create(_p.x, _p.y, _item, _remaining);
-    variable_struct_set(_account.balances, _area, _balance - _cost);
     return {status: "ok", bag: _inserted, ground: _remaining};
+}
+
+// Internal fulfillment for resolved stock offers; the catalog determines the
+// area, item, amount and price. It must not be fed editable UI values directly.
+function PointShop_Exchange(_area, _item, _quantity, _cost, _gate = undefined, _recipe = undefined) {
+    if (_quantity <= 0 || _quantity != floor(_quantity) || _cost <= 0 || _cost != floor(_cost)
+        || (_item == "PointShop@point_coin" && _cost <= _quantity)) return {status: "invalid_offer", bag: 0, ground: 0};
+    var _p = MY_PLAYER, _s = variable_global_get("__PointShopCoins");
+    if (!PointShop_CanTrade(_s, _p)) return {status: "unavailable", bag: 0, ground: 0};
+    var _account = PointShop_Account(false);
+    if (!PointShop_GateMet(_gate, _account)) return {status: "locked", bag: 0, ground: 0};
+    var _balance = PointShop_Balance(_area, _account);
+    if (_balance < _cost) return {status: "insufficient_points", bag: 0, ground: 0};
+
+    var _bag = variable_global_get("__INVENTORY");
+    var _delivered;
+    if (PointShop_IsBlueprint(_item)) {
+        if (_quantity != 1 || is_undefined(PointShop_RecipeRow(_recipe))) return {status: "invalid_offer", bag: 0, ground: 0};
+        _delivered = PointShop_DeliverBlueprint(_bag, _p, _item, _recipe);
+    } else {
+        if (!is_undefined(_recipe)) return {status: "invalid_offer", bag: 0, ground: 0};
+        _delivered = PointShop_DeliverItem(_bag, _p, _item, _quantity);
+    }
+    if (_delivered.status == "ok") variable_struct_set(_account.balances, _area, _balance - _cost);
+    return _delivered;
 }

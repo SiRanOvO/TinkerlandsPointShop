@@ -19,12 +19,12 @@ function PointShop_ItemIndex(_items) {
     return _ids;
 }
 
-function PointShop_CatalogRows() {
-    var _account = PointShop_Account(false), _out = [];
-    var _visited = _account.catalogTypes;
+function PointShop_CatalogRows(_account = PointShop_Account(false)) {
+    var _visited = _account.catalogTypes, _out = [];
     var _items = variable_global_get("__DB_ITEM"), _ids = undefined;
-    var _catalog = variable_global_get("__PointShopCoins").catalog;
-    var _stock = _catalog.offers, _coinAreas = {}, _scale = PointShop_ReadScale();
+    var _s = variable_global_get("__PointShopCoins"), _catalog = _s.catalog;
+    var _labels = _s.islandLabels, _blank = ["", ""];
+    var _stock = _catalog.offers, _coinAreas = {}, _scale = _s.priceScale;
     var _listings = array_create(_catalog.groups, undefined);
     var _islands = _catalog.islands, _branches = [];
     for (var _i = 0; _i < array_length(_islands); _i++) {
@@ -50,13 +50,9 @@ function PointShop_CatalogRows() {
         }
         // Never share UI prices, wallet bindings or alternate arrays across openings.
         var _offer = {item:_id, recipe:_spec.recipe, area:_area, branchKey:_branch.key,
-            island:_spec.island, region:_spec.region, areaName:_spec.areaName, quantity:_spec.quantity,
+            island:_spec.island, region:_spec.region, areaName:_labels[_spec.island], quantity:1,
             price:_scale == @DEFAULT_PRICE_SCALE@ ? _spec.price : PointShop_ScaledPrice(_spec.price, _scale),
-            gate:_spec.gate, lockLabel:_spec.lockLabel};
-        if (!is_undefined(_spec.gate)) {
-            _offer.drawGate = _spec.drawGate;
-            if (variable_struct_exists(_spec, "bossName")) _offer.bossName = _spec.bossName;
-        }
+            gate:_spec.gate, lockLabel:is_undefined(_spec.gate) ? _blank : _spec.gate.lockLabel};
         // Only the first available source sets the position of a multi-source listing.
         var _group = _spec.group, _first = _listings[_group];
         if (is_undefined(_first)) {
@@ -71,13 +67,13 @@ function PointShop_CatalogRows() {
     }
     var _areas = variable_struct_get_names(_coinAreas);
     array_sort(_areas, true);
-    var _rate = PointShop_TransferLot();
+    var _rate = _s.transferLot;
     for (var _i = 0; _i < array_length(_areas); _i++) {
         var _area = _areas[_i];
         var _branch = variable_struct_get(_coinAreas, _area);
         array_push(_out, {area: _area, branchKey: _branch.branchKey, areaName: _branch.areaName,
             island: _branch.island, region: _branch.region, item: "PointShop@point_coin",
-            quantity: _rate[0], price: _rate[1], gate: undefined, lockLabel: ["", ""]});
+            quantity: _rate[0], price: _rate[1], gate: undefined, lockLabel: _blank});
     }
     return _out;
 }
@@ -105,10 +101,14 @@ OnModUpdate(function() {
         if (is_undefined(_s.catalog)) return;
     }
     if (array_length(_s.catalog.nativeLabels)) PointShop_RefreshNativeLabels(_s);
-    if (!instance_exists(_p) || _p.isDead || !MINIMAP.initialized || _s.online() || _p.netRegion != WORLD.currentRegion) return;
+    if (!PointShop_CanTrade(_s, _p)) {
+        _s.activeAccount = undefined;
+        return;
+    }
     var _account = PointShop_Account(true);
-    if (_s.catalogWorld == _account && _s.catalogIsland == WORLD.name) return;
+    if (_s.activeAccount == _account && _s.activeIsland == WORLD.name) return;
     PointShop_EnrollProgression(_account);
     PointShop_RegisterCatalogIsland(_account);
-    _s.catalogWorld = _account; _s.catalogIsland = WORLD.name;
+    _s.activeAccount = _account;
+    _s.activeIsland = WORLD.name;
 });

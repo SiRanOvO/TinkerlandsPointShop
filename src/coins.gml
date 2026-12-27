@@ -16,7 +16,7 @@ OnModLoad(function() {
         dropRegion: undefined, dropIsland: "", dropPlayer: noone,
         coinNameLocale: undefined, islandLabels: [],
         walletRoutes: [], routedAccount: undefined,
-        catalogWorld: undefined, catalogIsland: "", typeKeys: [], scan: undefined, catalog: undefined});
+        activeAccount: undefined, activeIsland: "", typeKeys: [], scan: undefined, catalog: undefined});
 });
 
 function PointShop_ShowIslandPickup(_s, _player, _area, _amount) {

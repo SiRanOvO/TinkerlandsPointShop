@@ -2,14 +2,14 @@
 // current daytime/nighttime monster pools and fishing treasures at launch.
 function PointShop_QueueOrigin(_w, _table, _row, _area, _kind) {
     var _key = _row[1], _tag = _table + ":" + _key;
-    if (variable_struct_exists(_w.references, _tag)) return;
+    if (variable_struct_exists(_w.sources, _tag)) return;
     var _island = _w.actual[_area[0]];
     if (is_undefined(_island)) return;
     var _route = _tag + ":" + string(_island);
     if (variable_struct_exists(_w.queue, _route)) return;
     variable_struct_set(_w.queue, _route, true);
     var _omit = variable_struct_get(_w.omit, _tag) ?? [];
-    var _parent = {island:_island, region:_area[1], lockLabel:["",""], gate:undefined};
+    var _parent = {island:_island, region:_area[1], gate:undefined};
     array_push(_w.extra, [_table, _key, _kind, [], _omit, _row[0], _parent]);
 }
 
