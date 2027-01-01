@@ -1,6 +1,6 @@
 #!/bin/sh
 # Check staged bytes, not the working copy.
-exec python -B - <<'PY'
+exec python3 -B - <<'PY'
 from pathlib import PurePosixPath
 import subprocess
 import sys

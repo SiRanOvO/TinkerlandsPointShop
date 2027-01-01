@@ -258,6 +258,11 @@ function PointShop_DrawShop(_guiX, _guiY) {
 }
 
 OnModDrawGUIEnd(function() {
+    // Chests and later pickups can introduce legacy data after the load scan.
+    // The native HUD paints the queued description after mod GUI callbacks.
+    var _tip = variable_global_get("__CONTAINER_SURFACE_ITEM_QUEUE");
+    if (is_struct(_tip) && is_struct(variable_struct_get(_tip, "itemData")))
+        PointShop_RestoreBlueprint(_tip.itemID, _tip.itemData);
     var _ui = PointShop_ShopState(), _x = device_mouse_x_to_gui(0), _y = device_mouse_y_to_gui(0);
     if (_ui.open) PointShop_DrawShop(_x, _y);
     else if (!PointShop_NativeModal()) PointShop_DrawInventoryPanel(_ui, _x, _y);

@@ -107,6 +107,7 @@ OnModUpdate(function() {
     }
     var _account = PointShop_Account(true);
     if (_s.activeAccount == _account && _s.activeIsland == WORLD.name) return;
+    if (_s.activeAccount != _account) PointShop_RestoreBlueprints(variable_global_get("__INVENTORY"));
     PointShop_EnrollProgression(_account);
     PointShop_RegisterCatalogIsland(_account);
     _s.activeAccount = _account;

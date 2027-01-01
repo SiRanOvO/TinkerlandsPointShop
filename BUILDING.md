@@ -1,6 +1,6 @@
 # Building Point Shop
 
-Run `python -B build.py` with Python 3.10 or later. The builder writes the installation ZIP at the repository root and needs neither a game installation nor any external packages.
+Run `python3 -B build.py` with Python 3.10 or later. The builder writes the installation ZIP at the repository root and needs neither a game installation nor any external packages.
 
 `src/` contains the runtime scripts. The builder concatenates the source rules, reference prices, island routing and edition-specific declarations in `catalog/stock-*.gmlpart` in filename order. These files are sufficient to reproduce the released ZIP offline.
 

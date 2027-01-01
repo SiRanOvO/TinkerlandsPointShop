@@ -16,6 +16,22 @@ function PointShop_RecipeRow(_id) {
     return _row;
 }
 
+// Earlier versions saved just recipeID. The native description also reads
+// mapchart. Fill the missing field in place, preserving other instance data.
+function PointShop_RestoreBlueprint(_id, _data) {
+    if (!is_struct(_data) || variable_struct_exists(_data, "mapchart")) return;
+    var _recipe = variable_struct_get(_data, "recipeID");
+    if (!is_undefined(PointShop_RecipeRow(_recipe)) && PointShop_IsBlueprint(_id)) _data.mapchart = undefined;
+}
+
+function PointShop_RestoreBlueprints(_bag) {
+    var _list = method(undefined, asset_get_index("container_get_item_list"))(_bag);
+    for (var _i = 0; _i < ds_list_size(_list); _i++) {
+        var _item = _list[| _i];
+        PointShop_RestoreBlueprint(Item.GetProperty(_item, E_ITEM_DATA.id), Item.GetProperty(_item, E_ITEM_DATA.data));
+    }
+}
+
 function PointShop_DeliverBlueprint(_bag, _p, _baseItem, _recipe) {
     var _width = method(undefined, asset_get_index("container_get_grid_width"));
     var _height = method(undefined, asset_get_index("container_get_grid_height"));
